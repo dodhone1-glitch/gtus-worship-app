@@ -479,3 +479,136 @@ begin
   return new_id;
 end;
 $$;
+
+-- ───────── 5단계: 콘티는 '인도' 파트, 곡은 팀원 모두 ─────────
+-- 화면의 '리더'는 role = 'leader'(팀을 만든 사람)입니다. 곡 지우기, 팀 필기, 팀 이름은 리더만 합니다.
+-- 콘티는 파트에 '인도'를 고른 팀원이 만들고 고칩니다. 파트는 본인이 고릅니다.
+
+create function public.is_setlist_editor(t uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from team_members
+    where team_id = t and user_id = auth.uid() and '인도' = any(parts)
+  );
+$$;
+revoke execute on function public.is_setlist_editor(uuid) from public, anon;
+grant execute on function public.is_setlist_editor(uuid) to authenticated;
+
+drop policy "인도자는 곡을 등록한다" on public.songs;
+drop policy "인도자는 곡을 고친다" on public.songs;
+create policy "팀원은 곡을 등록한다" on public.songs
+  for insert to authenticated with check (public.is_team_member(team_id) and created_by = auth.uid());
+create policy "팀원은 곡을 고친다" on public.songs
+  for update to authenticated
+  using (public.is_team_member(team_id)) with check (public.is_team_member(team_id));
+
+drop policy "인도자는 악보를 올린다" on public.charts;
+drop policy "인도자는 악보를 지운다" on public.charts;
+create policy "팀원은 악보를 올린다" on public.charts
+  for insert to authenticated with check (public.is_team_member(team_id));
+create policy "팀원은 악보를 지운다" on public.charts
+  for delete to authenticated using (public.is_team_member(team_id));
+
+drop policy "인도자는 악보 파일을 올린다" on storage.objects;
+drop policy "인도자는 악보 파일을 지운다" on storage.objects;
+create policy "팀원은 악보 파일을 올린다" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'charts' and public.is_team_member(((storage.foldername(name))[1])::uuid));
+create policy "팀원은 악보 파일을 지운다" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'charts' and public.is_team_member(((storage.foldername(name))[1])::uuid));
+
+drop policy "인도자는 콘티를 만든다" on public.setlists;
+drop policy "인도자는 콘티를 고친다" on public.setlists;
+drop policy "인도자는 콘티를 지운다" on public.setlists;
+create policy "인도는 콘티를 만든다" on public.setlists
+  for insert to authenticated with check (public.is_setlist_editor(team_id) and created_by = auth.uid());
+create policy "인도는 콘티를 고친다" on public.setlists
+  for update to authenticated
+  using (public.is_setlist_editor(team_id)) with check (public.is_setlist_editor(team_id));
+create policy "인도는 콘티를 지운다" on public.setlists
+  for delete to authenticated using (public.is_setlist_editor(team_id));
+
+drop policy "인도자는 콘티에 곡을 넣는다" on public.setlist_items;
+drop policy "인도자는 콘티의 곡을 고친다" on public.setlist_items;
+drop policy "인도자는 콘티에서 곡을 뺀다" on public.setlist_items;
+create policy "인도는 콘티에 곡을 넣는다" on public.setlist_items
+  for insert to authenticated with check (public.is_setlist_editor(team_id));
+create policy "인도는 콘티의 곡을 고친다" on public.setlist_items
+  for update to authenticated
+  using (public.is_setlist_editor(team_id)) with check (public.is_setlist_editor(team_id));
+create policy "인도는 콘티에서 곡을 뺀다" on public.setlist_items
+  for delete to authenticated using (public.is_setlist_editor(team_id));
+
+create or replace function public.lock_setlist(sid uuid) returns uuid
+language plpgsql security invoker set search_path = public as $$
+declare t uuid;
+begin
+  select team_id into t from setlists where id = sid for update;
+  if t is null or not is_setlist_editor(t) then
+    raise exception 'permission denied';
+  end if;
+  return t;
+end;
+$$;
+
+create or replace function public.save_default_form(song uuid, expected jsonb, value jsonb, item uuid default null) returns void
+language plpgsql security invoker set search_path = public as $$
+declare t uuid;
+begin
+  select team_id into t from songs where id = song;
+  if t is null or not is_team_member(t) then
+    raise exception 'permission denied';
+  end if;
+  update songs set default_form = value where id = song and default_form = expected;
+  if not found then
+    raise exception 'form changed';
+  end if;
+  if item is not null then
+    update setlist_items set form = null where id = item and song_id = song;
+  end if;
+end;
+$$;
+
+-- 리더는 팀원의 파트를 고치고 팀원을 내보냅니다. 리더 자신은 어떤 경우에도 지울 수 없습니다.
+-- 이름은 본인만 고치므로, 남의 파트는 파트만 바꾸는 함수로 고칩니다.
+create function public.set_member_parts(t uuid, member uuid, new_parts text[]) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_team_leader(t) then
+    raise exception 'permission denied';
+  end if;
+  update team_members set parts = coalesce(new_parts, '{}') where team_id = t and user_id = member;
+  if not found then
+    raise exception 'member not found';
+  end if;
+end;
+$$;
+revoke execute on function public.set_member_parts(uuid, uuid, text[]) from public, anon;
+grant execute on function public.set_member_parts(uuid, uuid, text[]) to authenticated;
+
+drop policy "본인은 팀에서 나간다" on public.team_members;
+create policy "팀원은 팀에서 나가고 리더는 내보낸다" on public.team_members
+  for delete to authenticated
+  using (role <> 'leader' and (user_id = auth.uid() or public.is_team_leader(team_id)));
+
+-- 리더 넘기기. 팀의 리더는 늘 한 명이고, 넘기면 이전 리더는 팀원이 됩니다.
+create function public.transfer_leader(t uuid, member uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if member = auth.uid() then
+    raise exception 'permission denied';
+  end if;
+  update team_members set role = 'member' where team_id = t and user_id = auth.uid() and role = 'leader';
+  if not found then
+    raise exception 'permission denied';
+  end if;
+  -- 상대가 팀에 없으면 위의 변경까지 함께 되돌아갑니다.
+  update team_members set role = 'leader' where team_id = t and user_id = member;
+  if not found then
+    raise exception 'member not found';
+  end if;
+end;
+$$;
+revoke execute on function public.transfer_leader(uuid, uuid) from public, anon;
+grant execute on function public.transfer_leader(uuid, uuid) to authenticated;

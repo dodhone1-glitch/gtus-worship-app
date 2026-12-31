@@ -3,7 +3,7 @@ import { db, errorText } from '../lib/supabase'
 import { go } from '../lib/route'
 import { useLive } from '../lib/live'
 import { listItems, missingChart, mustChange, pickedOtherKey, type SetlistItem } from '../lib/setlists'
-import type { Membership, SheetRef } from '../lib/types'
+import { canEditSetlist, type Membership, type SheetRef } from '../lib/types'
 import SheetPicker from '../components/SheetPicker'
 import KeyPicker from '../components/KeyPicker'
 import VideoCard from '../components/VideoCard'
@@ -21,7 +21,7 @@ export default function SetlistItemScreen({
   const [item, setItem] = useState<SetlistItem | null>(null)
   const [error, setError] = useState('')
   const [saveError, setSaveError] = useState('')
-  // 인도자가 고치기 시작한 값. null이면 서버 값을 그대로 보여 줍니다.
+  // 인도가 고치기 시작한 값. null이면 서버 값을 그대로 보여 줍니다.
   const [key, setKey] = useState<string | null>(null)
   const [memo, setMemo] = useState<string | null>(null)
   const [video, setVideo] = useState<string | null>(null)
@@ -29,7 +29,7 @@ export default function SetlistItemScreen({
   const [busy, setBusy] = useState(false)
   // 고치기 시작할 때의 값. 그사이 다른 사람이 바꿨으면 덮어쓰지 않습니다.
   const [start, setStart] = useState<{ key: string; memo: string; video: string; sheets?: SheetRef[] | null } | null>(null)
-  const isLeader = me.role === 'leader'
+  const canEdit = canEditSetlist(me)
   const back = `#/setlist/${setlistId}`
 
   const load = useCallback(() => {
@@ -108,7 +108,7 @@ export default function SetlistItemScreen({
             </p>
           </div>
 
-          {isLeader ? (
+          {canEdit ? (
             <>
               <div className="field">
                 <label htmlFor="item-key">이번 연주 키</label>
@@ -191,14 +191,14 @@ export default function SetlistItemScreen({
           )}
 
           {missingChart(item) && <Notice kind="info">{item.key}키 악보가 아직 없어요.</Notice>}
-          {isLeader && pickedOtherKey(key ?? item.key, sheets ?? item.sheets ?? [], item.songs.charts) && (
+          {canEdit && pickedOtherKey(key ?? item.key, sheets ?? item.sheets ?? [], item.songs.charts) && (
             <Notice kind="info">고른 악보에 {(key ?? item.key).split('-')[0]}키 악보가 없어요. 보여 줄 악보를 확인해 주세요.</Notice>
           )}
 
           <section className="stack-sm">
             <div className="title-row center-y">
               <h2>송폼</h2>
-              {isLeader && (
+              {canEdit && (
                 <a className="text-link" href={`#/setlist/${setlistId}/item/${item.id}/form`}>
                   송폼 편집
                 </a>

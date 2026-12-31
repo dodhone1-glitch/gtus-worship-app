@@ -5,7 +5,7 @@ import { loadCharts, takeFlash } from '../lib/charts'
 import { getSong } from '../lib/songs'
 import { useFresh } from '../lib/offline'
 import { addSongs, currentSetlist, dateLabel, listSetlists, today, type Setlist } from '../lib/setlists'
-import type { Chart, Membership, Song } from '../lib/types'
+import { canEditSetlist, type Chart, type Membership, type Song } from '../lib/types'
 import { FormChips, Icon, Notice } from '../components/ui'
 import ChartList from '../components/ChartList'
 import VideoCard from '../components/VideoCard'
@@ -18,19 +18,20 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
   const [flash] = useState(takeFlash)
   const [confirm, setConfirm] = useState('') // 'song'이면 곡 지우기 확인
   const isLeader = me.role === 'leader'
+  const canEdit = canEditSetlist(me)
   // 다가오는 콘티가 있으면 여기서 바로 넣습니다.
   const [next, setNext] = useState<Setlist | null>(null)
   const [added, setAdded] = useState(false)
 
   useEffect(() => {
-    if (!isLeader) return
+    if (!canEdit) return
     listSetlists(me.teamId)
       .then((list) => {
         const found = currentSetlist(list)
         setNext(found && found.service_date >= today() ? found : null)
       })
       .catch((e) => setError(errorText(e)))
-  }, [isLeader, me.teamId])
+  }, [canEdit, me.teamId])
 
   async function addToNext() {
     if (!loaded || !next || added) return
@@ -112,11 +113,9 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
       <div className="stack-sm">
         <div className="title-row center-y">
           <h1>{song.title}</h1>
-          {isLeader && (
-            <a className="text-link" href={`#/songs/${songId}/edit`}>
-              곡 정보 수정
-            </a>
-          )}
+          <a className="text-link" href={`#/songs/${songId}/edit`}>
+            곡 정보 수정
+          </a>
         </div>
         {song.tags.length > 0 && <p className="muted">{song.tags.join(', ')}</p>}
       </div>
@@ -139,7 +138,7 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
       <section className="stack-sm">
         <h2>악보</h2>
         {charts.length === 0 && (
-          <p className="muted">아직 올린 악보가 없어요.{isLeader && ' 곡 정보 수정에서 올릴 수 있어요.'}</p>
+          <p className="muted">아직 올린 악보가 없어요. 곡 정보 수정에서 올릴 수 있어요.</p>
         )}
         <ChartList charts={charts} urls={urls} onView={(c) => go(`/view/song/${songId}/${c.id}`)} />
       </section>
@@ -147,11 +146,9 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
       <section className="stack-sm">
         <div className="title-row center-y">
           <h2>기본 송폼</h2>
-          {isLeader && (
-            <a className="text-link" href={`#/songs/${songId}/form`}>
-              송폼 편집
-            </a>
-          )}
+          <a className="text-link" href={`#/songs/${songId}/form`}>
+            송폼 편집
+          </a>
         </div>
         {song.default_form.length > 0 ? (
           <FormChips form={song.default_form} />
@@ -189,7 +186,7 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
         </section>
       )}
 
-      {isLeader && (
+      {canEdit && (
         <div className="bottom-actions">
           {!next ? (
             <a className="btn big" href="#/setlist/new">

@@ -141,7 +141,7 @@ export default function App() {
         <main className="screen center">
           <h1>팀에 먼저 참여해 주세요</h1>
           <p className="muted">
-            인도자에게 받은 초대 링크를 누르면 참여할 수 있어요. 이미 참여했다면 처음 참여한 브라우저나 홈 화면의 앱에서
+            리더에게 받은 초대 링크를 누르면 참여할 수 있어요. 이미 참여했다면 처음 참여한 브라우저나 홈 화면의 앱에서
             열어 주세요.
           </p>
           {inKakao() && <KakaoGuide />}

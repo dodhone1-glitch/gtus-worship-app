@@ -179,7 +179,10 @@ button.row.pick.on { border-color: var(--pen); }
 h3.label { margin: 4px 0 0; }
 .code-big { padding: 8px 12px; border-radius: 8px; background: var(--paper); text-align: center; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; user-select: all; }
 .members { gap: 0; border-radius: 14px; background: var(--card); }
-.members li { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 14px; }
+.members li { padding: 6px 14px; }
+.member-line { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.member-editor { display: flex; flex-direction: column; gap: 8px; padding: 12px 0 8px; }
+.member-actions { justify-content: space-between; }
 .members li + li { border-top: 1px solid var(--chip); }
 .avatar { width: 36px; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--chip); font-size: 15px; font-weight: 700; }
 .badge { height: 26px; padding: 0 9px; display: inline-flex; align-items: center; border-radius: 6px; font-size: 12px; font-weight: 700; }

@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { errorText } from '../lib/supabase'
 import { useLive } from '../lib/live'
 import { dateLabel, listSetlists, today, type Setlist } from '../lib/setlists'
-import type { Membership } from '../lib/types'
+import { canEditSetlist, type Membership } from '../lib/types'
 import { Icon, Notice } from '../components/ui'
 
 export default function Setlists({ me }: { me: Membership }) {
   const [list, setList] = useState<Setlist[] | null>(null)
   const [error, setError] = useState('')
-  const isLeader = me.role === 'leader'
+  const canEdit = canEditSetlist(me)
 
   const load = useCallback(() => {
     listSetlists(me.teamId)
@@ -33,7 +33,7 @@ export default function Setlists({ me }: { me: Membership }) {
         <a className="icon-btn" href="#/setlist" aria-label="이번 콘티로 돌아가기">
           <Icon name="back" size={24} />
         </a>
-        {isLeader && (
+        {canEdit && (
           <a className="btn small" href="#/setlist/new">
             <Icon name="plus" size={18} />새 콘티
           </a>

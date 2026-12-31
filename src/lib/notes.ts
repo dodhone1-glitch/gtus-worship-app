@@ -115,7 +115,7 @@ async function send(userId: string): Promise<void> {
       const ids = batch.map((x) => x.id)
       const rows = batch.map((x) => ({ ...x, shared, user_id: userId }))
       const { error } = await db().from('annotations').upsert(rows, { onConflict: 'id', ignoreDuplicates: true })
-      // 악보가 지워졌거나(23503) 이제 인도자가 아니면 보낼 수 없으니 버립니다.
+      // 악보가 지워졌거나(23503) 이제 리더가 아니면 보낼 수 없으니 버립니다.
       const refused = error?.code === '23503' || (shared && error?.code === '42501' && /row-level security/.test(error.message))
       if (error && !refused) continue
       more ||= chart.add.length > ids.length
@@ -127,7 +127,7 @@ async function send(userId: string): Promise<void> {
     }
     if (chart.del.length > 0) {
       const ids = chart.del.slice(0, 100)
-      // 내 필기는 바로 지우고, 팀 필기는 인도자만 쓸 수 있는 함수로 지웁니다.
+      // 내 필기는 바로 지우고, 팀 필기는 리더만 쓸 수 있는 함수로 지웁니다.
       const { error } = await db().from('annotations').delete().in('id', ids)
       if (error) continue
       if ((await db().rpc('delete_team_notes', { ids })).error) continue
@@ -202,7 +202,7 @@ export function useNotes(userId: string, chartIds: string[]): ((chartId: string,
     if (key) void pullNotes(userId, key.split(','))
   }, [userId, key])
 
-  // 인도자가 팀 필기를 적거나 지우면 다시 받습니다.
+  // 리더가 팀 필기를 적거나 지우면 다시 받습니다.
   useEffect(() => {
     if (!key) return
     const ids = key.split(',')

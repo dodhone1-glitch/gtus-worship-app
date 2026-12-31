@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { db, errorText } from '../lib/supabase'
 import { go } from '../lib/route'
 import { SECTIONS, sectionName, type Section } from '../lib/form'
-import type { Membership } from '../lib/types'
+import { canEditSetlist, type Membership } from '../lib/types'
 import { formKind, Icon, Notice } from '../components/ui'
 
 type Scope = 'base' | 'set'
@@ -169,10 +169,11 @@ export default function SongForm({
     change(next)
   }
 
-  if (me.role !== 'leader') {
+  // 기본 송폼은 누구나, 콘티의 송폼은 '인도'만 고칩니다.
+  if (itemId && !canEditSetlist(me)) {
     return (
       <main className="screen">
-        <Notice kind="info">송폼은 인도자만 고칠 수 있어요.</Notice>
+        <Notice kind="info">콘티의 송폼은 파트가 ‘인도’인 팀원만 고칠 수 있어요.</Notice>
         <a className="btn ghost" href={`#${back}`}>
           돌아가기
         </a>

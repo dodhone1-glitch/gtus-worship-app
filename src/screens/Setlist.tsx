@@ -4,7 +4,7 @@ import { go } from '../lib/route'
 import { useLive } from '../lib/live'
 import { useSaveSetlist } from '../lib/save'
 import { currentSetlist, dateLabel, listItems, listSetlists, missingChart, mustChange, today, type Setlist, type SetlistItem } from '../lib/setlists'
-import type { Membership } from '../lib/types'
+import { canEditSetlist, type Membership } from '../lib/types'
 import { FormChips, Icon, Notice } from '../components/ui'
 
 type Loaded = { setlist: Setlist | null; items: SetlistItem[] }
@@ -32,7 +32,7 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
   const [shared, setShared] = useState(false)
   const previous = useRef<Loaded | null>(null)
   const request = useRef(0)
-  const isLeader = me.role === 'leader'
+  const canEdit = canEditSetlist(me)
 
   const load = useCallback(async () => {
     const mine = ++request.current
@@ -43,8 +43,8 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
       const items = setlist ? await listItems(setlist.id) : []
       if (mine !== request.current) return
       const next = { setlist, items }
-      // 인도자는 자기가 바꾼 것이라 알림을 띄우지 않습니다.
-      if (!isLeader && previous.current) {
+      // 인도는 자기가 바꾼 것이라 알림을 띄우지 않습니다.
+      if (!canEdit && previous.current) {
         const text = describeChange(previous.current, next)
         if (text) setChanged(text)
       }
@@ -54,7 +54,7 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
     } catch (e) {
       if (mine === request.current) setError(errorText(e))
     }
-  }, [me.teamId, setlistId, isLeader])
+  }, [me.teamId, setlistId, canEdit])
 
   useEffect(() => {
     void load()
@@ -129,12 +129,14 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
       {loaded && !setlist && (
         <div className="empty">
           <p>아직 만든 콘티가 없어요.</p>
-          {isLeader ? (
+          {canEdit ? (
             <a className="btn" href="#/setlist/new">
               첫 콘티 만들기
             </a>
           ) : (
-            <p className="muted">인도자가 콘티를 만들면 여기에 보여요.</p>
+            <p className="muted">
+              파트가 ‘인도’인 팀원이 콘티를 만들면 여기에 보여요. 내 파트는 ‘팀’ 탭에서 고를 수 있어요.
+            </p>
           )}
         </div>
       )}
@@ -211,7 +213,7 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
             })}
           </ol>
 
-          {isLeader && (
+          {canEdit && (
             <>
               <a className="add-row" href={`#/setlist/${setlist.id}/add`}>
                 <Icon name="plus" size={18} />곡 추가

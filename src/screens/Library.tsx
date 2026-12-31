@@ -10,7 +10,6 @@ export default function Library({ me }: { me: Membership }) {
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [tag, setTag] = useState('전체')
-  const isLeader = me.role === 'leader'
   useFresh(() => void listSongs(me.teamId).then(setSongs).catch(() => undefined))
 
   useEffect(() => {
@@ -37,11 +36,9 @@ export default function Library({ me }: { me: Membership }) {
     <main className="screen">
       <header className="title-row">
         <h1>우리 팀 곡</h1>
-        {isLeader && (
-          <a className="btn small" href="#/songs/new">
-            <Icon name="plus" size={18} />곡 등록
-          </a>
-        )}
+        <a className="btn small" href="#/songs/new">
+          <Icon name="plus" size={18} />곡 등록
+        </a>
       </header>
 
       <div className="search">
@@ -81,13 +78,9 @@ export default function Library({ me }: { me: Membership }) {
       {songs !== null && songs.length === 0 && (
         <div className="empty">
           <p>아직 등록된 곡이 없어요.</p>
-          {isLeader ? (
-            <a className="btn" href="#/songs/new">
-              첫 곡 등록하기
-            </a>
-          ) : (
-            <p className="muted">인도자가 곡을 등록하면 여기에 보여요.</p>
-          )}
+          <a className="btn" href="#/songs/new">
+            첫 곡 등록하기
+          </a>
         </div>
       )}
 

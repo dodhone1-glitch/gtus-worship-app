@@ -98,16 +98,6 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
     </a>
   )
 
-  if (me.role !== 'leader') {
-    return (
-      <main className="screen">
-        <div className="topbar">{closeLink}</div>
-        <h1>{songId ? '곡 정보 수정' : '곡 등록'}</h1>
-        <Notice kind="info">곡 등록과 수정은 인도자만 할 수 있어요.</Notice>
-      </main>
-    )
-  }
-
   function addTag() {
     const t = newTag.trim()
     if (!t) return

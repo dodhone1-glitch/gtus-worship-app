@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { db, errorText } from '../lib/supabase'
 import { go } from '../lib/route'
 import { dateLabel, listSetlists, mustChange, today, type Setlist } from '../lib/setlists'
-import type { Membership } from '../lib/types'
+import { canEditSetlist, type Membership } from '../lib/types'
 import { Icon, Notice } from '../components/ui'
 
 // 다가오는 주일 (오늘이 주일이면 오늘)
@@ -44,7 +44,7 @@ export default function SetlistForm({ me, setlistId }: { me: Membership; setlist
 
   const back = setlistId ? `#/setlist/${setlistId}` : '#/setlist'
 
-  if (me.role !== 'leader') {
+  if (!canEditSetlist(me)) {
     return (
       <main className="screen">
         <div className="topbar">
@@ -52,7 +52,7 @@ export default function SetlistForm({ me, setlistId }: { me: Membership; setlist
             <Icon name="back" size={24} />
           </a>
         </div>
-        <Notice kind="info">콘티는 인도자만 만들고 고칠 수 있어요.</Notice>
+        <Notice kind="info">콘티는 파트가 ‘인도’인 팀원만 만들고 고칠 수 있어요.</Notice>
       </main>
     )
   }

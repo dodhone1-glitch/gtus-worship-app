@@ -31,7 +31,7 @@ export function errorText(e: unknown): string {
   if (/failed to fetch|networkerror|load failed/i.test(raw)) {
     return '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'
   }
-  if (/row-level security|permission denied/i.test(raw)) return '이 작업은 인도자만 할 수 있어요.'
+  if (/row-level security|permission denied/i.test(raw)) return '이 작업을 할 권한이 없어요.'
   if (/setlist changed/i.test(raw)) return '그사이 다른 곳에서 바뀌었어요. 화면을 확인하고 다시 해 주세요.'
   if (/form changed/i.test(raw)) return '그사이 다른 곳에서 송폼이 바뀌었어요. 뒤로 갔다가 다시 열어 주세요.'
   if (/violates foreign key.*setlist_items/i.test(raw)) {

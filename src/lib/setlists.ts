@@ -12,7 +12,7 @@ export type SetlistItem = {
   position: number
   key: string
   memo: string
-  // 인도자가 고른 참고 영상 주소. 고르지 않았으면 빈 글자.
+  // 인도가 고른 참고 영상 주소. 고르지 않았으면 빈 글자.
   video: string
   // 비어 있으면(null) 곡의 기본 송폼을 따릅니다.
   form: Section[] | null

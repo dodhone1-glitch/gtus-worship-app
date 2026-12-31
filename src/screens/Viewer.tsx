@@ -91,7 +91,7 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
   const [undo, setUndo] = useState<Step[]>([])
   const [typing, setTyping] = useState<{ chartId: string; page: number; at: Point } | null>(null)
   const [word, setWord] = useState('')
-  // 지금 쓰는 쪽. 팀 필기는 인도자만 고릅니다.
+  // 지금 쓰는 쪽. 팀 필기는 리더만 고릅니다.
   const [team, setTeam] = useState(false)
   const [focusId, setFocusId] = useState<string | null>(null)
   // 쪽마다의 높이(너비를 1로 둔 값). 글자가 쪽 밖으로 나가지 않게 할 때 씁니다.

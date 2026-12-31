@@ -38,6 +38,8 @@ export type Song = {
 }
 
 export const PARTS = ['인도', '보컬', '건반', '기타', '베이스', '드럼', '음향']
+// 콘티는 파트에 '인도'를 고른 팀원이 만들고 고칩니다. 서버의 is_setlist_editor와 같은 규칙입니다.
+export const canEditSetlist = (me: Membership) => me.parts.includes('인도')
 export const KEYS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
 export const METERS = ['4/4', '3/4', '6/8', '12/8']
 export const BASE_TAGS = ['빠른 곡', '느린 곡', '감사', '성찬']

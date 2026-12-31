@@ -3,6 +3,7 @@ import { db, errorText } from '../lib/supabase'
 import { PARTS, type Membership, type Role } from '../lib/types'
 import { Icon, Notice, PillGroup, toggleIn } from '../components/ui'
 import { HomeAppCard } from '../components/InstallGuide'
+import MemberEditor from '../components/MemberEditor'
 
 type Member = { user_id: string; name: string; parts: string[]; role: Role }
 
@@ -14,6 +15,8 @@ export default function Team({ me, onChanged }: { me: Membership; onChanged: () 
   const [name, setName] = useState(me.myName)
   const [parts, setParts] = useState<string[]>(me.parts)
   const [saving, setSaving] = useState(false)
+  // 리더가 펼쳐 고치는 팀원
+  const [openId, setOpenId] = useState('')
 
   const inviteUrl = `${window.location.origin}${window.location.pathname}#/join/${me.inviteCode}`
 
@@ -140,19 +143,47 @@ export default function Team({ me, onChanged }: { me: Membership; onChanged: () 
         <ul className="members">
           {members?.map((m) => (
             <li key={m.user_id}>
-              <span className="avatar" aria-hidden="true">
-                {m.name.charAt(0)}
-              </span>
-              <span className="row-main">
-                <span className="row-title">{m.name}</span>
-                <span className="row-sub">{m.parts.length > 0 ? m.parts.join(', ') : '파트 미정'}</span>
-              </span>
-              {m.role === 'leader' && <span className="badge ink">인도자</span>}
-              {m.user_id === me.userId && <span className="badge hi">나</span>}
+              <div className="member-line">
+                <span className="avatar" aria-hidden="true">
+                  {m.name.charAt(0)}
+                </span>
+                <span className="row-main">
+                  <span className="row-title">{m.name}</span>
+                  <span className="row-sub">{m.parts.length > 0 ? m.parts.join(', ') : '파트 미정'}</span>
+                </span>
+                {m.role === 'leader' && <span className="badge ink">리더</span>}
+                {m.user_id === me.userId && <span className="badge hi">나</span>}
+                {me.role === 'leader' && m.user_id !== me.userId && (
+                  <button
+                    type="button"
+                    className="text-link"
+                    aria-expanded={openId === m.user_id}
+                    aria-label={`${m.name} 정보 수정`}
+                    onClick={() => setOpenId((cur) => (cur === m.user_id ? '' : m.user_id))}
+                  >
+                    {openId === m.user_id ? '닫기' : '수정'}
+                  </button>
+                )}
+              </div>
+              {openId === m.user_id && (
+                <MemberEditor
+                  teamId={me.teamId}
+                  member={m}
+                  onDone={async () => {
+                    await loadMembers()
+                    setOpenId('')
+                  }}
+                  onHandedOver={async () => {
+                    await onChanged()
+                    await loadMembers()
+                    setOpenId('')
+                  }}
+                />
+              )}
             </li>
           ))}
         </ul>
-        <p className="hint">곡 정보와 악보는 인도자만 고칠 수 있어요.</p>
+        <p className="hint">곡과 악보는 누구나, 콘티는 파트가 ‘인도’인 팀원이 고칠 수 있어요.</p>
       </section>
 
       <HomeAppCard role={me.role} />
