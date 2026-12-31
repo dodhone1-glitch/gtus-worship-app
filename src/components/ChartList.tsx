@@ -24,13 +24,13 @@ export default function ChartList({
         const picture = first ? <img src={first} alt="" loading="lazy" /> : <Icon name="image" size={32} />
         return (
           <li key={c.id}>
-            {c.kind === 'pdf' ? (
+            {c.kind === 'pdf' && !onView ? (
               <a className="chart-thumb" href={first} target="_blank" rel="noreferrer" aria-label={`${label} 열기`}>
                 <Icon name="pdf" size={32} />
               </a>
             ) : onView ? (
               <button type="button" className="chart-thumb" onClick={() => onView(c)} aria-label={`${label} 보기`}>
-                {picture}
+                {c.kind === 'pdf' ? <Icon name="pdf" size={32} /> : picture}
               </button>
             ) : (
               <span className="chart-thumb">{picture}</span>

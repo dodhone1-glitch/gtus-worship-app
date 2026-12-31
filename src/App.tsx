@@ -14,6 +14,7 @@ import SetlistForm from './screens/SetlistForm'
 import AddToSetlist from './screens/AddToSetlist'
 import SetlistItemScreen from './screens/SetlistItem'
 import SongForm from './screens/SongForm'
+import Viewer from './screens/Viewer'
 
 type Boot = 'loading' | 'no-config' | 'ready' | 'error'
 
@@ -126,7 +127,7 @@ export default function App() {
     )
   }
 
-  if (!membership && route[0] === 'setlist') {
+  if (!membership && (route[0] === 'setlist' || route[0] === 'view')) {
     return (
       <div className="app">
         <main className="screen center">
@@ -162,7 +163,11 @@ export default function App() {
   let screen
   let tab: 'setlist' | 'songs' | 'team' | null = null
 
-  if (section === 'songs' && arg === 'new') {
+  if (section === 'view' && arg === 'setlist' && sub) {
+    screen = <Viewer key={sub} setlistId={sub} startId={itemId} />
+  } else if (section === 'view' && arg === 'song' && sub) {
+    screen = <Viewer key={sub} songId={sub} startId={itemId} />
+  } else if (section === 'songs' && arg === 'new') {
     screen = <AddSong me={membership} />
   } else if (section === 'songs' && arg && sub === 'edit') {
     screen = <AddSong key={arg} me={membership} songId={arg} />

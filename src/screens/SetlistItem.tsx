@@ -207,8 +207,11 @@ export default function SetlistItemScreen({
             </section>
           )}
 
+          <a className="btn" href={`#/view/setlist/${setlistId}/${item.id}`}>
+            악보 보기
+          </a>
           <a className="btn ghost" href={`#/songs/${item.song_id}`}>
-            악보 보러 가기
+            곡 정보 보기
           </a>
         </>
       )}

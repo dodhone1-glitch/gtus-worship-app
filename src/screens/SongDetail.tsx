@@ -15,7 +15,6 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
   const [error, setError] = useState('')
   const [flash] = useState(takeFlash)
   const [confirm, setConfirm] = useState('') // 'song'이면 곡 지우기 확인
-  const [viewing, setViewing] = useState<Chart | null>(null)
   const isLeader = me.role === 'leader'
   // 다가오는 콘티가 있으면 여기서 바로 넣습니다.
   const [next, setNext] = useState<Setlist | null>(null)
@@ -145,7 +144,7 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
         {charts.length === 0 && (
           <p className="muted">아직 올린 악보가 없어요.{isLeader && ' 곡 정보 수정에서 올릴 수 있어요.'}</p>
         )}
-        <ChartList charts={charts} urls={urls} onView={setViewing} />
+        <ChartList charts={charts} urls={urls} onView={(c) => go(`/view/song/${songId}/${c.id}`)} />
       </section>
 
       <section className="stack-sm">
@@ -211,22 +210,6 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
         </div>
       )}
 
-      {viewing && (
-        <div className="viewer" role="dialog" aria-modal="true" aria-label={`${song.title} 악보`}>
-          <div className="viewer-bar">
-            <button type="button" className="icon-btn light" onClick={() => setViewing(null)} aria-label="악보 닫기">
-              <Icon name="close" size={24} />
-            </button>
-            <span className="viewer-title">{song.title}</span>
-            <span className="keybox hi">{viewing.key}</span>
-          </div>
-          <div className="viewer-pages">
-            {viewing.pages.map((p, i) => (
-              <img key={p} src={urls[p]} alt={`${song.title} 악보 ${i + 1}쪽`} />
-            ))}
-          </div>
-        </div>
-      )}
     </main>
   )
 }

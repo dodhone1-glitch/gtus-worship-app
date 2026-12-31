@@ -193,12 +193,36 @@ button.row.pick.on { border-color: var(--pen); }
 .tab { flex: 1; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--sub); font-size: 12px; font-weight: 500; }
 .tab.on { color: var(--pen); font-weight: 700; }
 
-/* 악보 크게 보기 */
+/* 악보 뷰어 */
 .viewer { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--ink); }
-.viewer-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; padding-top: calc(6px + env(safe-area-inset-top)); color: #fff; }
-.viewer-title { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.viewer-pages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 0 calc(12px + env(safe-area-inset-bottom)); }
-.viewer-pages img { width: 100%; max-width: 900px; background: #fff; }
+.viewer-top { display: flex; flex-direction: column; gap: 8px; padding: calc(4px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); background: var(--paper); }
+.viewer-head { display: flex; align-items: center; gap: 8px; }
+.viewer-head .icon-btn { margin-left: -8px; }
+.viewer-title { flex: 1; min-width: 0; font-size: 18px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.viewer-chart { width: auto; align-self: flex-start; height: 44px; font-size: 14px; }
+.viewer-note { padding: 8px 0; }
+/* 연주 중에는 옆으로 밀어 볼 수 없으므로 송폼은 줄을 바꿔 모두 보여 줍니다. */
+.viewer-top .formchips { flex: none; gap: 4px; max-height: 24dvh; overflow-y: auto; scrollbar-width: none; }
+.viewer-top .numbered { gap: 2px; }
+.viewer-top .formchip { min-width: 36px; height: 32px; padding: 0 4px; font-size: 14px; }
+.viewer-memo { font-size: 14px; line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.viewer-warn { color: #8f1d14; font-size: 13px; font-weight: 600; }
+
+.stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.stage:focus-visible { outline-color: var(--hi); outline-offset: -3px; }
+.slide { position: absolute; inset: 0; overflow: hidden; }
+.zoom { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; container-type: size; }
+/* max-width와 max-height는 cqw를 모르는 구형 기기(iOS 16 전)용입니다. */
+.sheet { max-width: 100%; max-height: 100%; width: min(100cqw, calc(100cqh * var(--ratio))); aspect-ratio: var(--ratio); background: #fff; }
+.sheet[hidden] { display: none; }
+.sheet-state { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px; color: #fff; font-size: 15px; line-height: 1.6; text-align: center; }
+
+.viewer-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); color: #fff; }
+.viewer-song { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 4px; border: 1.5px solid #59648a; border-radius: 12px; background: none; color: #fff; font-size: 15px; font-weight: 600; }
+.viewer-song:disabled { opacity: 0.35; cursor: default; }
+.viewer-count { min-width: 96px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+.viewer-count strong { font-size: 15px; }
+.viewer-count span { font-size: 12px; color: #c3c9da; }
 
 @media (prefers-reduced-motion: no-preference) {
   .btn, .pill { transition: background-color 0.12s, border-color 0.12s; }

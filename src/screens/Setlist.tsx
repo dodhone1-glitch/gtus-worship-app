@@ -138,6 +138,12 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
         <>
           {setlist.note && <p className="setlist-note">{setlist.note}</p>}
           {loaded.items.length === 0 && <p className="muted">아직 넣은 곡이 없어요.</p>}
+          {loaded.items.length > 0 && (
+            <a className="btn big" href={`#/view/setlist/${setlist.id}`}>
+              <Icon name="note" size={20} />
+              악보 보기
+            </a>
+          )}
           <ol className="rows">
             {loaded.items.map((item, i) => {
               const form = item.form ?? item.songs.default_form
@@ -211,7 +217,7 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
               </div>
             </>
           )}
-          <button type="button" className="btn" onClick={share}>
+          <button type="button" className="btn ghost" onClick={share}>
             {shared ? '복사했어요' : '콘티 공유'}
           </button>
         </>
