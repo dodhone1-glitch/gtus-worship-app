@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import type { Shape } from '../lib/notes'
+import { handleAt, textBox, HANDLE } from '../lib/draw'
 
 // 쪽 너비를 1000으로 둔 좌표에 그립니다.
 const U = 1000
@@ -13,27 +14,43 @@ function path(p: number[]): string {
 }
 
 // 저장된 획은 바뀌지 않으므로, 새 획을 그리는 동안 다시 계산하지 않습니다.
-const Mark = memo(function Mark({ s }: { s: Shape }) {
+const Mark = memo(function Mark({ s, team }: { s: Shape; team: boolean }) {
+  const name = team ? 'team' : undefined
   if (s.t === 'text') {
     return (
-      <text x={s.x * U} y={s.y * U} fontSize={s.s * U}>
+      <text className={name} x={s.x * U} y={s.y * U} fontSize={s.s * U}>
         {s.v}
       </text>
     )
   }
-  return <path d={path(s.p)} strokeWidth={s.w * U} />
+  return <path className={name} d={path(s.p)} strokeWidth={s.w * U} />
 })
 
-// 형광펜은 글씨가 비치도록 곱하기로 겹치고, 펜과 글자는 그 위에 빨간색으로 올립니다.
-export default function NotesLayer({ shapes, ratio }: { shapes: Shape[]; ratio: number }) {
-  const box = `0 0 ${U} ${U / ratio}`
+// 고른 글자의 테두리와 크기 조절 손잡이
+function Selection({ s, bottom }: { s: Extract<Shape, { t: 'text' }>; bottom: number }) {
+  const box = textBox(s)
+  const handle = handleAt(s, bottom)
+  return (
+    <g className="pick">
+      <rect x={box.left * U} y={box.top * U} width={(box.right - box.left) * U} height={(box.bottom - box.top) * U} />
+      <circle cx={handle.x * U} cy={handle.y * U} r={HANDLE * U} />
+    </g>
+  )
+}
+
+export type Item = { data: Shape; shared: boolean }
+
+// 형광펜은 글씨가 비치도록 곱하기로 겹치고, 펜과 글자는 그 위에 올립니다. 팀 필기는 파랑입니다.
+export default function NotesLayer({ items, ratio, selected }: { items: Item[]; ratio: number; selected?: Shape }) {
+  const view = `0 0 ${U} ${U / ratio}`
   return (
     <>
-      <svg className="notes hi" viewBox={box} aria-hidden="true">
-        {shapes.map((s, i) => s.t === 'hi' && <Mark key={i} s={s} />)}
+      <svg className="notes hi" viewBox={view} aria-hidden="true">
+        {items.map((x, i) => x.data.t === 'hi' && <Mark key={i} s={x.data} team={x.shared} />)}
       </svg>
-      <svg className="notes" viewBox={box} aria-hidden="true">
-        {shapes.map((s, i) => s.t !== 'hi' && <Mark key={i} s={s} />)}
+      <svg className="notes" viewBox={view} aria-hidden="true">
+        {items.map((x, i) => x.data.t !== 'hi' && <Mark key={i} s={x.data} team={x.shared} />)}
+        {selected?.t === 'text' && <Selection s={selected} bottom={1 / ratio} />}
       </svg>
     </>
   )

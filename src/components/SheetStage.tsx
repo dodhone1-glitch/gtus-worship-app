@@ -9,7 +9,8 @@ const MAX_ZOOM = 4
 const SLIDE_MS = 180
 
 // 필기 모드에서 한 손가락(펜)이 움직인 자리. 좌표는 쪽 너비를 1로 둔 비율입니다.
-export type Draw = { start: (at: Point) => void; move: (at: Point) => void; end: () => void; cancel: () => void }
+// px는 화면 1픽셀이 쪽 위에서 차지하는 길이, finger는 펜슬을 쓴 뒤에도 손가락을 받을지.
+export type Draw = { finger: boolean; start: (at: Point, px: number) => void; move: (at: Point) => void; end: () => void; cancel: () => void }
 
 // 악보를 넘기고 확대하는 영역. 옆으로 밀면 넘기고, 두 손가락으로 벌리거나 두 번 누르면 확대합니다.
 export default function SheetStage({
@@ -46,14 +47,14 @@ export default function SheetStage({
   const stylus = useRef(false)
 
   // 화면 좌표를 쪽 위의 비율 좌표로 바꿉니다.
-  function onSheet(e: PointerEvent): (Point & { inside: boolean }) | null {
+  function onSheet(e: PointerEvent): (Point & { inside: boolean; px: number }) | null {
     const box = stage.current?.querySelector('.slide.now .sheet:not([hidden])')?.getBoundingClientRect()
     if (!box) return null
     const x = (e.clientX - box.left) / box.width
     const y = (e.clientY - box.top) / box.width
     const bottom = box.height / box.width
     const inside = x >= 0 && x <= 1 && y >= 0 && y <= bottom
-    return { x: Math.min(1, Math.max(0, x)), y: Math.min(bottom, Math.max(0, y)), inside }
+    return { x: Math.min(1, Math.max(0, x)), y: Math.min(bottom, Math.max(0, y)), inside, px: 1 / box.width }
   }
 
   // 다른 쪽으로 바뀌면 확대를 풉니다.
@@ -149,9 +150,9 @@ export default function SheetStage({
     rebase()
     if (!draw) return
     const spot = onSheet(e)
-    if (points.current.size === 1 && spot?.inside && !(stylus.current && e.pointerType === 'touch')) {
+    if (points.current.size === 1 && spot?.inside && !(stylus.current && e.pointerType === 'touch' && !draw.finger)) {
       pen.current = { id: e.pointerId, type: e.pointerType }
-      draw.start(spot)
+      draw.start(spot, spot.px)
     } else if (pen.current) {
       pen.current = null
       draw.cancel()

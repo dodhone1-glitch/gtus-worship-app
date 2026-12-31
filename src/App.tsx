@@ -170,9 +170,9 @@ export default function App() {
   let tab: 'setlist' | 'songs' | 'team' | null = null
 
   if (section === 'view' && arg === 'setlist' && sub) {
-    screen = <Viewer key={sub} userId={membership.userId} teamId={membership.teamId} setlistId={sub} startId={itemId} />
+    screen = <Viewer key={sub} userId={membership.userId} teamId={membership.teamId} isLeader={membership.role === 'leader'} setlistId={sub} startId={itemId} />
   } else if (section === 'view' && arg === 'song' && sub) {
-    screen = <Viewer key={sub} userId={membership.userId} teamId={membership.teamId} songId={sub} startId={itemId} />
+    screen = <Viewer key={sub} userId={membership.userId} teamId={membership.teamId} isLeader={membership.role === 'leader'} songId={sub} startId={itemId} />
   } else if (section === 'songs' && arg === 'new') {
     screen = <AddSong me={membership} />
   } else if (section === 'songs' && arg && sub === 'edit') {

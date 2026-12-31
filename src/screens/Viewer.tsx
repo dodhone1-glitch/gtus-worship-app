@@ -15,8 +15,8 @@ import { chartLabel } from '../components/ChartList'
 import SheetPage from '../components/SheetPage'
 import SheetStage, { type Draw, type Slide } from '../components/SheetStage'
 import NotesLayer from '../components/NotesLayer'
-import { addNotes, removeNotes, useNotes, type Note, type Shape } from '../lib/notes'
-import { extend, hit, HI_WIDTH, PEN_WIDTH, TEXT_SIZE, type Point, type Tool } from '../lib/draw'
+import { addNotes, removeNotes, swapNotes, useNotes, type Note, type Shape } from '../lib/notes'
+import { extend, fitted, handleAt, hit, inText, moved, sized, HANDLE, HI_WIDTH, PEN_WIDTH, TEXT_SIZE, type Point, type Tool } from '../lib/draw'
 import { newId } from '../lib/id'
 
 // 뷰어에서 넘겨 보는 곡 하나
@@ -56,11 +56,14 @@ async function loadSong(songId: string): Promise<Entry[]> {
   ]
 }
 
-type Props = { userId: string; teamId: string; setlistId?: string; songId?: string; startId?: string }
+type Props = { userId: string; teamId: string; isLeader: boolean; setlistId?: string; songId?: string; startId?: string }
 // 그리는 중인 획이나 지우개. 시작한 쪽을 기억합니다.
-type Stroke = { chartId: string; page: number; shape: Shape | null; last: Point; erased: Note[] }
+type Stroke = { chartId: string; page: number; shape: Shape | null; last: Point; erased: Note[]; edit?: Edit }
+// 고른 글자를 옮기거나(move) 크기를 바꾸는(size) 중
+type Edit = { note: Note; mode: 'move' | 'size'; from: Point; px: number; changed: boolean }
 // 되돌리기 한 번에 해당하는 일
 type Step = { added: Note[]; removed: Note[] }
+type TextShape = Extract<Shape, { t: 'text' }>
 
 const TOOLS: { id: Tool; label: string; icon: 'pencil' | 'marker' | 'text' | 'eraser' }[] = [
   { id: 'pen', label: '펜', icon: 'pencil' },
@@ -69,7 +72,7 @@ const TOOLS: { id: Tool; label: string; icon: 'pencil' | 'marker' | 'text' | 'er
   { id: 'erase', label: '지우개', icon: 'eraser' },
 ]
 
-export default function Viewer({ userId, teamId, setlistId, songId, startId }: Props) {
+export default function Viewer({ userId, teamId, isLeader, setlistId, songId, startId }: Props) {
   const [entries, setEntries] = useState<Entry[] | null>(null)
   const [error, setError] = useState('')
   const [place, setPlace] = useState<Place | null>(null)
@@ -84,6 +87,11 @@ export default function Viewer({ userId, teamId, setlistId, songId, startId }: P
   const [undo, setUndo] = useState<Step[]>([])
   const [typing, setTyping] = useState<{ chartId: string; page: number; at: Point } | null>(null)
   const [word, setWord] = useState('')
+  // 지금 쓰는 쪽. 팀 필기는 인도자만 고릅니다.
+  const [team, setTeam] = useState(false)
+  const [focusId, setFocusId] = useState<string | null>(null)
+  // 쪽마다의 높이(너비를 1로 둔 값). 글자가 쪽 밖으로 나가지 않게 할 때 씁니다.
+  const bottoms = useRef(new Map<string, number>())
   useWakeLock()
 
   const request = useRef(0)
@@ -161,6 +169,7 @@ export default function Viewer({ userId, teamId, setlistId, songId, startId }: P
     setUndo([])
     setTyping(null)
     setWord('')
+    setFocusId(null)
     setStroke((strokeRef.current = null))
   }, [spotKey])
 
@@ -201,10 +210,15 @@ export default function Viewer({ userId, teamId, setlistId, songId, startId }: P
     const total = countOf(e)
     const at = p < 0 ? (total ?? 1) - 1 : p
     const overlay = (ratio: number) => {
-      const erased = new Set(stroke?.erased.map((x) => x.id))
-      const shapes = (notesOf?.(c.id, at) ?? []).filter((x) => !erased.has(x.id)).map((x) => x.data)
-      if (stroke?.shape && stroke.chartId === c.id && stroke.page === at) shapes.push(stroke.shape)
-      return <NotesLayer shapes={shapes} ratio={ratio} />
+      bottoms.current.set(`${c.id}:${at}`, 1 / ratio)
+      const hidden = new Set(stroke?.erased.map((x) => x.id))
+      if (stroke?.edit) hidden.add(stroke.edit.note.id)
+      const notes = (notesOf?.(c.id, at) ?? []).filter((x) => !hidden.has(x.id))
+      const items = notes.map((x) => ({ data: x.data, shared: Boolean(x.shared) }))
+      const drawing = stroke?.chartId === c.id && stroke.page === at ? stroke : null
+      if (drawing?.shape) items.push({ data: drawing.shape, shared: team })
+      const selected = drawing?.edit ? drawing.shape! : notes.find((x) => x.id === focusId)?.data
+      return <NotesLayer items={items} ratio={ratio} selected={tool === 'text' ? selected : undefined} />
     }
     return {
       id: `${e.id}:${c.id}:${at}`,
@@ -228,32 +242,76 @@ export default function Viewer({ userId, teamId, setlistId, songId, startId }: P
           ? { e: entries[index + 1], page: 0 }
           : null
 
-  const newNote = (chartId: string, at: number, data: Shape): Note => ({
+  const newNote = (chartId: string, at: number, data: Shape, shared: boolean): Note => ({
     id: newId(),
     chart_id: chartId,
     team_id: teamId,
     page: at,
     data,
+    shared,
   })
   const record = (step: Step) => setUndo((list) => [...list.slice(-49), step])
   const change = (next: Stroke | null) => setStroke((strokeRef.current = next))
+  // 지우개와 글자 고르기는 지금 고른 쪽(내 필기 또는 팀 필기)에만 닿습니다.
+  const editable = (chartId: string, at: number) => (notesOf?.(chartId, at) ?? []).filter((x) => Boolean(x.shared) === team)
+  const chosen = chart && tool === 'text' ? editable(chart.id, page).find((x) => x.id === focusId) : undefined
+
+  const bottomOf = (chartId: string, at: number) => bottoms.current.get(`${chartId}:${at}`) ?? 1.5
+
+  function add(note: Note) {
+    void addNotes(userId, [note])
+    record({ added: [note], removed: [] })
+  }
+
+  // 옮기거나 크기를 바꾼 글자는 옛것을 지우고 새로 남깁니다.
+  function replace(old: Note, data: Shape) {
+    const note = newNote(old.chart_id, old.page, data, Boolean(old.shared))
+    void swapNotes(userId, [old], [note])
+    record({ added: [note], removed: [old] })
+    setFocusId(note.id)
+  }
 
   const draw: Draw = {
-    start(at) {
+    finger: tool === 'text',
+    start(at, px) {
       if (!chart || !notesOf) return
-      const base = { chartId: chart.id, page, last: at, erased: [] as Note[], shape: null as Shape | null }
+      const base: Stroke = { chartId: chart.id, page, last: at, erased: [], shape: null }
       if (tool === 'pen' || tool === 'hi') {
         base.shape = { t: tool, w: tool === 'pen' ? PEN_WIDTH : HI_WIDTH, p: extend([], at) }
       }
-      if (tool === 'erase') base.erased = hit(notesOf(chart.id, page), at, at)
+      if (tool === 'erase') base.erased = hit(editable(chart.id, page), at, at)
+      if (tool === 'text' && !typing) {
+        // 글자 위를 잡으면 옮기기, 바깥의 손잡이를 잡으면 크기
+        const texts = [...editable(chart.id, page)].reverse()
+        const on = (reach: number) => texts.find((x) => x.data.t === 'text' && inText(x.data, at, reach))
+        const handle = chosen?.data.t === 'text' ? handleAt(chosen.data, bottomOf(chart.id, page)) : null
+        const onHandle = !on(0) && handle && Math.hypot(at.x - handle.x, at.y - handle.y) < Math.max(24 * px, HANDLE)
+        const note = onHandle ? chosen : on(0) ?? on(8 * px)
+        if (note) {
+          base.shape = note.data
+          base.edit = { note, mode: onHandle ? 'size' : 'move', from: at, px, changed: false }
+          setFocusId(note.id)
+        }
+      }
       change(base)
     },
     move(at) {
       const s = strokeRef.current
       if (!s || !notesOf) return
-      if (s.shape && s.shape.t !== 'text') change({ ...s, last: at, shape: { ...s.shape, p: extend(s.shape.p, at) } })
+      if (s.edit) {
+        const { note, mode, from, px } = s.edit
+        const start = note.data
+        // 누르다가 살짝 흔들린 것은 옮긴 것으로 보지 않습니다.
+        if (start.t !== 'text' || (!s.edit.changed && Math.hypot(at.x - from.x, at.y - from.y) < 4 * px)) return
+        const bottom = bottomOf(s.chartId, s.page)
+        const shape =
+          mode === 'move'
+            ? moved(start, from, at, bottom)
+            : sized(start, Math.max(0, at.x - start.x) / Math.max(HANDLE, from.x - start.x), bottom)
+        change({ ...s, last: at, shape, edit: { ...s.edit, changed: true } })
+      } else if (s.shape && s.shape.t !== 'text') change({ ...s, last: at, shape: { ...s.shape, p: extend(s.shape.p, at) } })
       else if (tool === 'erase') {
-        const more = hit(notesOf(s.chartId, s.page), s.last, at).filter((x) => !s.erased.some((y) => y.id === x.id))
+        const more = hit(editable(s.chartId, s.page), s.last, at).filter((x) => !s.erased.some((y) => y.id === x.id))
         change({ ...s, last: at, erased: [...s.erased, ...more] })
       } else change({ ...s, last: at })
     },
@@ -261,29 +319,32 @@ export default function Viewer({ userId, teamId, setlistId, songId, startId }: P
       const s = strokeRef.current
       if (!s) return
       change(null)
-      if (s.shape) {
-        const note = newNote(s.chartId, s.page, s.shape)
-        void addNotes(userId, [note])
-        record({ added: [note], removed: [] })
+      if (s.edit) {
+        if (s.edit.changed && s.shape) replace(s.edit.note, s.shape)
+      } else if (s.shape) {
+        add(newNote(s.chartId, s.page, s.shape, team))
       } else if (tool === 'erase' && s.erased.length > 0) {
         void removeNotes(userId, s.erased)
         record({ added: [], removed: s.erased })
       } else if (tool === 'text') {
+        // 고른 글자가 있으면 빈 곳은 고르기를 풀기만 합니다.
+        if (chosen && !typing) setFocusId(null)
         // 입력창이 열린 채 다시 누르면 쓰던 글자는 두고 자리만 옮깁니다.
-        setTyping({ chartId: s.chartId, page: s.page, at: s.last })
+        else setTyping({ chartId: s.chartId, page: s.page, at: s.last })
       }
     },
     cancel: () => change(null),
   }
 
-  // 쓰던 글자가 있으면 넣고 입력창을 닫습니다.
+  // 쓰던 글자가 있으면 넣고 입력창을 닫습니다. 넣은 글자는 바로 고른 상태가 됩니다.
   function commitText() {
     const text = word.trim()
     if (typing && text) {
       const { x, y } = typing.at
-      const note = newNote(typing.chartId, typing.page, { t: 'text', x, y, s: TEXT_SIZE, v: text })
-      void addNotes(userId, [note])
-      record({ added: [note], removed: [] })
+      const shape = fitted({ t: 'text', x, y, s: TEXT_SIZE, v: text }, bottomOf(typing.chartId, typing.page))
+      const note = newNote(typing.chartId, typing.page, shape, team)
+      add(note)
+      setFocusId(note.id)
     }
     setTyping(null)
     setWord('')
@@ -294,16 +355,24 @@ export default function Viewer({ userId, teamId, setlistId, songId, startId }: P
     commitText()
   }
 
+  function removeChosen() {
+    if (!chosen) return
+    void removeNotes(userId, [chosen])
+    record({ added: [], removed: [chosen] })
+    setFocusId(null)
+  }
+
   function undoLast() {
     const step = undo[undo.length - 1]
     if (!step) return
-    if (step.added.length > 0) void removeNotes(userId, step.added)
+    setFocusId(null)
     // 되살릴 때는 새 번호를 붙여, 아직 못 보낸 '지우기'에 걸리지 않게 합니다.
     const back = step.removed.map((x) => ({ ...x, id: newId() }))
-    if (back.length > 0) void addNotes(userId, back)
+    void swapNotes(userId, step.added, back)
     // 앞선 기록에 남은 옛 번호도 새 번호로 바꿔야 이어서 되돌릴 수 있습니다.
     const renamed = new Map(step.removed.map((x, i) => [x.id, back[i]]))
-    setUndo(undo.slice(0, -1).map((s) => ({ ...s, added: s.added.map((x) => renamed.get(x.id) ?? x) })))
+    const rename = (x: Note) => renamed.get(x.id) ?? x
+    setUndo(undo.slice(0, -1).map((s) => ({ added: s.added.map(rename), removed: s.removed.map(rename) })))
   }
 
   const turnPage = (step: 1 | -1) => {
@@ -398,20 +467,58 @@ export default function Viewer({ userId, teamId, setlistId, songId, startId }: P
 
       {tool && (
         <div className="draw-bar">
-          <div className="draw-row">
-            <button type="button" className="draw-btn" disabled={!prevPlace} onClick={() => turnPage(-1)}>
-              <Icon name="back" size={20} />
-              이전 쪽
-            </button>
-            <button type="button" className="draw-btn" disabled={undo.length === 0} onClick={undoLast}>
-              <Icon name="undo" size={20} />
-              되돌리기
-            </button>
-            <button type="button" className="draw-btn" disabled={!nextPlace} onClick={() => turnPage(1)}>
-              다음 쪽
-              <Icon name="next" size={20} />
-            </button>
-          </div>
+          {isLeader && (
+            <div className="draw-row" role="group" aria-label="누구의 필기">
+              {[false, true].map((shared) => (
+                <button
+                  key={String(shared)}
+                  type="button"
+                  className={shared ? 'draw-btn layer team' : 'draw-btn layer'}
+                  aria-pressed={team === shared}
+                  onClick={() => {
+                    commitText()
+                    setFocusId(null)
+                    setTeam(shared)
+                  }}
+                >
+                  <span className="dot" aria-hidden="true" />
+                  {shared ? '팀 필기' : '내 필기'}
+                </button>
+              ))}
+            </div>
+          )}
+          {chosen?.data.t === 'text' ? (
+            <div className="draw-row" role="group" aria-label="고른 글자">
+              <button type="button" className="draw-btn" onClick={() => replace(chosen, sized(chosen.data as TextShape, 1 / 1.25, bottomOf(chosen.chart_id, chosen.page)))}>
+                작게
+              </button>
+              <button type="button" className="draw-btn" onClick={() => replace(chosen, sized(chosen.data as TextShape, 1.25, bottomOf(chosen.chart_id, chosen.page)))}>
+                크게
+              </button>
+              <button type="button" className="draw-btn" onClick={removeChosen}>
+                지우기
+              </button>
+              <button type="button" className="draw-btn" disabled={undo.length === 0} onClick={undoLast}>
+                <Icon name="undo" size={20} />
+                되돌리기
+              </button>
+            </div>
+          ) : (
+            <div className="draw-row">
+              <button type="button" className="draw-btn" disabled={!prevPlace} onClick={() => turnPage(-1)}>
+                <Icon name="back" size={20} />
+                이전 쪽
+              </button>
+              <button type="button" className="draw-btn" disabled={undo.length === 0} onClick={undoLast}>
+                <Icon name="undo" size={20} />
+                되돌리기
+              </button>
+              <button type="button" className="draw-btn" disabled={!nextPlace} onClick={() => turnPage(1)}>
+                다음 쪽
+                <Icon name="next" size={20} />
+              </button>
+            </div>
+          )}
           <div className="draw-row" role="group" aria-label="필기 도구">
             {TOOLS.map((t) => (
               <button
@@ -421,6 +528,7 @@ export default function Viewer({ userId, teamId, setlistId, songId, startId }: P
                 aria-pressed={tool === t.id}
                 onClick={() => {
                   commitText()
+                  setFocusId(null)
                   setTool(t.id)
                 }}
               >
@@ -433,6 +541,7 @@ export default function Viewer({ userId, teamId, setlistId, songId, startId }: P
               className="draw-btn tool done"
               onClick={() => {
                 commitText()
+                setFocusId(null)
                 setTool(null)
                 setBars(true)
               }}

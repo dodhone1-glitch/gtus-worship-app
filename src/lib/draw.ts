@@ -6,6 +6,8 @@ export type Point = { x: number; y: number }
 export const PEN_WIDTH = 0.004
 export const HI_WIDTH = 0.03
 export const TEXT_SIZE = 0.06
+export const MIN_TEXT = 0.03
+export const MAX_TEXT = 0.2
 const ERASE_REACH = 0.018
 const MAX_NUMBERS = 3000
 
@@ -25,17 +27,54 @@ function fromSegment(at: Point, ax: number, ay: number, bx: number, by: number):
   return Math.hypot(at.x - ax - k * dx, at.y - ay - k * dy)
 }
 
+type Text = Extract<Shape, { t: 'text' }>
+let ruler: CanvasRenderingContext2D | null = null
+
+// 글자의 폭(쪽 너비를 1로 둔 비율)
+export function textWidth(shape: Text): number {
+  ruler ??= document.createElement('canvas').getContext('2d')
+  if (!ruler) return shape.v.length * shape.s * 0.8
+  ruler.font = '100px "Nanum Pen Script", cursive'
+  return (ruler.measureText(shape.v).width / 100) * shape.s
+}
+
+export function textBox(shape: Text) {
+  return { left: shape.x, right: shape.x + textWidth(shape), top: shape.y - shape.s * 0.8, bottom: shape.y + shape.s * 0.25 }
+}
+
+export function inText(shape: Text, at: Point, reach: number): boolean {
+  const box = textBox(shape)
+  return at.x > box.left - reach && at.x < box.right + reach && at.y > box.top - reach && at.y < box.bottom + reach
+}
+
+// 글자가 쪽 밖으로 나가지 않게 합니다. bottom은 쪽 너비를 1로 둔 쪽의 높이입니다.
+export function fitted(shape: Text, bottom: number): Text {
+  const x = Math.max(0, Math.min(1 - textWidth(shape), shape.x))
+  const y = Math.max(shape.s * 0.8, Math.min(bottom - shape.s * 0.25, shape.y))
+  return { ...shape, x: round(x), y: round(y) }
+}
+
+export function moved(shape: Text, from: Point, to: Point, bottom: number): Text {
+  return fitted({ ...shape, x: shape.x + to.x - from.x, y: shape.y + to.y - from.y }, bottom)
+}
+
+// 크기를 바꿉니다. 오른쪽에 자리가 모자라면 왼쪽으로 밀립니다.
+export function sized(shape: Text, scale: number, bottom: number): Text {
+  const widest = (shape.s * 1) / (textWidth(shape) || 1)
+  const s = Math.max(MIN_TEXT, Math.min(MAX_TEXT, Math.max(MIN_TEXT, widest), shape.s * scale))
+  return fitted({ ...shape, s: round(s) }, bottom)
+}
+
+export const HANDLE = 0.032
+
+// 크기 손잡이는 글자 오른쪽 아래 바깥에 두되, 누를 수 있게 쪽 안에 남깁니다.
+export function handleAt(shape: Text, bottom: number): Point {
+  const box = textBox(shape)
+  return { x: Math.min(1 - HANDLE, box.right + HANDLE), y: Math.min(bottom - HANDLE, box.bottom + HANDLE) }
+}
+
 function touches(shape: Shape, at: Point): boolean {
-  if (shape.t === 'text') {
-    // 글자 폭은 대략 글자 크기의 0.8배로 봅니다.
-    const width = shape.v.length * shape.s * 0.8
-    return (
-      at.x > shape.x - ERASE_REACH &&
-      at.x < shape.x + width + ERASE_REACH &&
-      at.y > shape.y - shape.s - ERASE_REACH &&
-      at.y < shape.y + ERASE_REACH + shape.s * 0.2
-    )
-  }
+  if (shape.t === 'text') return inText(shape, at, ERASE_REACH)
   const { p, w } = shape
   for (let i = 0; i < p.length; i += 2) {
     const j = Math.min(i + 2, p.length - 2)

@@ -426,3 +426,37 @@ create policy "본인 필기를 남긴다" on public.annotations
   for insert to authenticated with check (user_id = auth.uid() and public.is_team_member(team_id));
 create policy "본인 필기를 지운다" on public.annotations
   for delete to authenticated using (user_id = auth.uid() and public.is_team_member(team_id));
+
+-- ───────── 4단계: 팀 필기 ─────────
+-- shared가 참이면 팀 필기입니다. 팀원 모두가 보고, 인도자만 쓰고 지웁니다.
+-- 고치는 권한은 없습니다. 옮기거나 크기를 바꾸면 앱이 지우고 새로 남깁니다.
+alter table public.annotations add column shared boolean not null default false;
+
+drop policy "본인 필기를 본다" on public.annotations;
+drop policy "본인 필기를 남긴다" on public.annotations;
+drop policy "본인 필기를 지운다" on public.annotations;
+
+create policy "내 필기와 팀 필기를 본다" on public.annotations
+  for select to authenticated using (public.is_team_member(team_id) and (user_id = auth.uid() or shared));
+create policy "내 필기를 남기고 팀 필기는 인도자만 남긴다" on public.annotations
+  for insert to authenticated with check (
+    user_id = auth.uid() and public.is_team_member(team_id) and (not shared or public.is_team_leader(team_id)));
+create policy "내 필기를 지우고 팀 필기는 인도자만 지운다" on public.annotations
+  for delete to authenticated using (
+    public.is_team_member(team_id)
+    and ((not shared and user_id = auth.uid()) or (shared and public.is_team_leader(team_id))));
+
+alter publication supabase_realtime add table public.annotations;
+
+-- 팀 필기 지우기는 함수로만 합니다. 팀 필기를 모르는 이전 버전 앱이
+-- 팀 필기를 자기 것으로 알고 지우는 일을 막습니다.
+drop policy "내 필기를 지우고 팀 필기는 인도자만 지운다" on public.annotations;
+create policy "내 필기를 지운다" on public.annotations
+  for delete to authenticated using (not shared and user_id = auth.uid() and public.is_team_member(team_id));
+
+create function public.delete_team_notes(ids uuid[]) returns void
+language sql security definer set search_path = public as $$
+  delete from annotations where id = any(ids) and shared and public.is_team_leader(team_id)
+$$;
+revoke execute on function public.delete_team_notes(uuid[]) from public, anon;
+grant execute on function public.delete_team_notes(uuid[]) to authenticated;
