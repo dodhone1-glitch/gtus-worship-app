@@ -181,7 +181,7 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
         <section className="stack-sm">
           <h2>참고 영상</h2>
           {song.videos.map((v, i) => (
-            <VideoCard key={i} url={v.url} team={v.team} />
+            <VideoCard key={`${i}-${v.url}`} url={v.url} team={v.team} />
           ))}
         </section>
       )}

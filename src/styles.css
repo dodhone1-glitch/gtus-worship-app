@@ -161,7 +161,11 @@ button.row.pick.on { border-color: var(--pen); }
 .keypicker select { width: 72px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .video-card { display: flex; flex-direction: column; flex: none; overflow: hidden; border-radius: 12px; background: var(--card); font-size: 14px; font-weight: 600; }
-.video-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.video-card img, .video-frame { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 0; display: block; }
+.video-play { position: relative; display: block; width: 100%; padding: 0; border: 0; background: var(--chip); cursor: pointer; }
+.video-play-mark { position: absolute; top: 50%; left: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgb(23 34 63 / 0.82); }
+.video-play-mark::after { content: ''; position: absolute; top: 18px; left: 22px; border-style: solid; border-width: 10px 0 10px 16px; border-color: transparent transparent transparent #fff; }
+.video-team { flex: 1; min-width: 0; }
 .video-caption { min-height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 8px; }
 
 /* 팀 */

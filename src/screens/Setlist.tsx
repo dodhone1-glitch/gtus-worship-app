@@ -16,7 +16,7 @@ function describeChange(before: Loaded, after: Loaded): string {
     if (old && old.key !== item.key) return `방금 ${i + 1}번 곡 키가 ${old.key}에서 ${item.key}로 바뀌었어요.`
   }
   const shape = (l: Loaded) =>
-    JSON.stringify([l.setlist, l.items.map((x) => [x.id, x.memo, x.form ?? x.songs.default_form, x.songs.title])])
+    JSON.stringify([l.setlist, l.items.map((x) => [x.id, x.memo, x.video, x.form ?? x.songs.default_form, x.songs.title])])
   return shape(before) === shape(after) ? '' : '방금 콘티가 바뀌었어요.'
 }
 

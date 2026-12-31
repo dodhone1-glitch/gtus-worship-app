@@ -298,7 +298,7 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
               <label htmlFor={`video-team-${i}`}>영상 {i + 1}의 찬양팀</label>
               <input id={`video-team-${i}`} value={v.team} onChange={(e) => setVideo(i, { team: e.target.value })} placeholder="예: 마커스워십" maxLength={60} />
             </div>
-            <VideoCard url={v.url.trim()} team={v.team.trim()} />
+            <VideoCard key={v.url.trim()} url={v.url.trim()} team={v.team.trim()} />
             {(videos.length > 1 || v.url || v.team) && (
               <button
                 type="button"

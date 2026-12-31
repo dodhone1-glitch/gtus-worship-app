@@ -1,5 +1,6 @@
 import { db } from './supabase'
 import type { Section } from './form'
+import type { Video } from './types'
 
 export type Setlist = { id: string; service_date: string; title: string; note: string }
 
@@ -10,18 +11,21 @@ export type SetlistItem = {
   position: number
   key: string
   memo: string
+  // 인도자가 고른 참고 영상 주소. 고르지 않았으면 빈 글자.
+  video: string
   // 비어 있으면(null) 곡의 기본 송폼을 따릅니다.
   form: Section[] | null
   songs: {
     title: string
     original_key: string
     default_form: Section[]
+    videos: Video[]
     charts: { key: string }[]
   }
 }
 
 const SETLIST_COLS = 'id, service_date, title, note'
-const ITEM_COLS = 'id, setlist_id, song_id, position, key, memo, form, songs(title, original_key, default_form, charts(key))'
+const ITEM_COLS = 'id, setlist_id, song_id, position, key, memo, video, form, songs(title, original_key, default_form, videos, charts(key))'
 
 // 새 날짜부터 늘어놓은 콘티 목록
 export async function listSetlists(teamId: string): Promise<Setlist[]> {

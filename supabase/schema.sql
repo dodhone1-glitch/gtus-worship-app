@@ -382,3 +382,19 @@ alter table public.songs add column video_team text not null default '' check (c
 alter table public.songs add column videos jsonb not null default '[]'::jsonb
   check (jsonb_typeof(videos) = 'array' and jsonb_array_length(videos) <= 5 and octet_length(videos::text) <= 6000);
 update public.songs set videos = jsonb_build_array(jsonb_build_object('url', video_url, 'team', video_team)) where video_url <> '';
+
+-- 콘티 곡마다 고른 참고 영상 주소. 콘티를 복사할 때 함께 옮깁니다.
+alter table public.setlist_items add column video text not null default '' check (char_length(video) <= 500);
+create or replace function public.copy_setlist(source uuid, new_date date, new_title text, new_note text) returns uuid
+language plpgsql security invoker set search_path = public as $$
+declare t uuid := lock_setlist(source);
+declare new_id uuid;
+begin
+  insert into setlists (team_id, service_date, title, note, created_by)
+  values (t, new_date, new_title, new_note, auth.uid())
+  returning id into new_id;
+  insert into setlist_items (setlist_id, team_id, song_id, position, key, memo, form, video)
+  select new_id, t, song_id, position, key, memo, form, video from setlist_items where setlist_id = source;
+  return new_id;
+end;
+$$;

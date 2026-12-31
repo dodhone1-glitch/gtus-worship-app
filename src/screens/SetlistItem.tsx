@@ -5,6 +5,7 @@ import { useLive } from '../lib/live'
 import { listItems, missingChart, mustChange, type SetlistItem } from '../lib/setlists'
 import type { Membership } from '../lib/types'
 import KeyPicker from '../components/KeyPicker'
+import VideoCard from '../components/VideoCard'
 import { FormChips, Icon, Notice } from '../components/ui'
 
 export default function SetlistItemScreen({
@@ -22,9 +23,10 @@ export default function SetlistItemScreen({
   // 인도자가 고치기 시작한 값. null이면 서버 값을 그대로 보여 줍니다.
   const [key, setKey] = useState<string | null>(null)
   const [memo, setMemo] = useState<string | null>(null)
+  const [video, setVideo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // 고치기 시작할 때의 값. 그사이 다른 사람이 바꿨으면 덮어쓰지 않습니다.
-  const [start, setStart] = useState<{ key: string; memo: string } | null>(null)
+  const [start, setStart] = useState<{ key: string; memo: string; video: string } | null>(null)
   const isLeader = me.role === 'leader'
   const back = `#/setlist/${setlistId}`
 
@@ -50,10 +52,11 @@ export default function SetlistItemScreen({
       mustChange(
         await db()
           .from('setlist_items')
-          .update({ key: key ?? before.key, memo: (memo ?? before.memo).trim() })
+          .update({ key: key ?? before.key, memo: (memo ?? before.memo).trim(), video: video ?? before.video })
           .eq('id', item.id)
           .eq('key', before.key)
           .eq('memo', before.memo)
+          .eq('video', before.video)
           .select('id'),
       )
       go(`/setlist/${setlistId}`)
@@ -61,6 +64,7 @@ export default function SetlistItemScreen({
       setSaveError(errorText(err))
       setKey(null)
       setMemo(null)
+      setVideo(null)
       setStart(null)
       setBusy(false)
       load()
@@ -68,10 +72,13 @@ export default function SetlistItemScreen({
   }
 
   function begin() {
-    if (item && !start) setStart({ key: item.key, memo: item.memo })
+    if (item && !start) setStart({ key: item.key, memo: item.memo, video: item.video })
   }
 
   const form = item ? (item.form ?? item.songs.default_form) : []
+  const videos = item?.songs.videos ?? []
+  // 고른 영상이 곡에서 지워졌으면 보여 주지 않습니다.
+  const picked = videos.find((v) => v.url === (video ?? item?.video))
 
   return (
     <form className="screen" onSubmit={save}>
@@ -119,8 +126,39 @@ export default function SetlistItemScreen({
                   maxLength={300}
                 />
               </div>
-              <button className="btn" type="submit" disabled={busy || (key === null && memo === null)}>
-                키와 메모 저장
+              <div className="field">
+                <label htmlFor="item-video">참고 영상</label>
+                {videos.length > 0 ? (
+                  <select
+                    id="item-video"
+                    value={picked?.url ?? ''}
+                    onChange={(e) => {
+                      begin()
+                      setVideo(e.target.value)
+                    }}
+                  >
+                    <option value="">보여 주지 않기</option>
+                    {videos.map((v, i) => (
+                      <option key={i} value={v.url}>
+                        영상 {i + 1}
+                        {v.team && `, ${v.team}`}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="hint">
+                    <a className="text-link" href={`#/songs/${item.song_id}/edit`}>
+                      곡 정보 수정
+                    </a>
+                    에서 영상을 넣으면 여기서 고를 수 있어요.
+                  </p>
+                )}
+              </div>
+              {!picked && (video ?? item.video) && (
+                <Notice kind="info">고른 영상이 곡 정보에서 바뀌었어요. 다시 골라 저장해 주세요.</Notice>
+              )}
+              <button className="btn" type="submit" disabled={busy || (key === null && memo === null && video === null)}>
+                키, 메모, 영상 저장
               </button>
             </>
           ) : (
@@ -161,6 +199,13 @@ export default function SetlistItemScreen({
               )}
             </ul>
           </section>
+
+          {picked && (
+            <section className="stack-sm">
+              <h2>참고 영상</h2>
+              <VideoCard key={picked.url} url={picked.url} team={picked.team} />
+            </section>
+          )}
 
           <a className="btn ghost" href={`#/songs/${item.song_id}`}>
             악보 보러 가기
