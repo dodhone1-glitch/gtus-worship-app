@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { db, errorText } from '../lib/supabase'
 import { go } from '../lib/route'
 import { takeFlash, uploadDraft, type Draft } from '../lib/charts'
+import { sectionName } from '../lib/form'
+import { addSongs, currentSetlist, dateLabel, listSetlists, today, type Setlist } from '../lib/setlists'
 import type { Chart, Membership, Song } from '../lib/types'
 import { FormChips, Icon, Notice } from '../components/ui'
 import ChartPicker from '../components/ChartPicker'
@@ -17,6 +19,30 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
   const [confirm, setConfirm] = useState('') // 'song' 또는 지우려는 악보 id
   const [viewing, setViewing] = useState<Chart | null>(null)
   const isLeader = me.role === 'leader'
+  // 다가오는 콘티가 있으면 여기서 바로 넣습니다.
+  const [next, setNext] = useState<Setlist | null>(null)
+  const [added, setAdded] = useState(false)
+
+  useEffect(() => {
+    if (!isLeader) return
+    listSetlists(me.teamId)
+      .then((list) => {
+        const found = currentSetlist(list)
+        setNext(found && found.service_date >= today() ? found : null)
+      })
+      .catch((e) => setError(errorText(e)))
+  }, [isLeader, me.teamId])
+
+  async function addToNext() {
+    if (!loaded || !next || added) return
+    setAdded(true)
+    try {
+      await addSongs(next.id, [loaded.song.id])
+    } catch (e) {
+      setAdded(false)
+      setError(errorText(e))
+    }
+  }
 
   const load = useCallback(async () => {
     const sb = db()
@@ -94,12 +120,11 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
     try {
       const sb = db()
       const paths = loaded.charts.flatMap((c) => c.pages)
-      if (paths.length > 0) {
-        const { error: fileError } = await sb.storage.from('charts').remove(paths)
-        if (fileError) throw fileError
-      }
-      const { error: rowError } = await sb.from('songs').delete().eq('id', songId)
+      // 곡 기록을 먼저 지웁니다. 콘티에 쓰인 곡이라 거절되면 악보 파일은 그대로 남아야 합니다.
+      const { data: gone, error: rowError } = await sb.from('songs').delete().eq('id', songId).select('id')
       if (rowError) throw rowError
+      if (!gone || gone.length === 0) throw new Error('row-level security')
+      if (paths.length > 0) await sb.storage.from('charts').remove(paths)
       go('/songs')
     } catch (e) {
       setError(errorText(e))
@@ -215,12 +240,32 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
       </section>
 
       <section className="stack-sm">
-        <h2>기본 송폼</h2>
+        <div className="title-row center-y">
+          <h2>기본 송폼</h2>
+          {isLeader && (
+            <a className="text-link" href={`#/songs/${songId}/form`}>
+              송폼 편집
+            </a>
+          )}
+        </div>
         {song.default_form.length > 0 ? (
           <FormChips form={song.default_form} />
         ) : (
-          <p className="muted">송폼 편집은 다음 단계에서 열려요.</p>
+          <p className="muted">아직 정한 송폼이 없어요.</p>
         )}
+        <ul className="memos">
+          {song.default_form.map(
+            (s, i) =>
+              s.memo && (
+                <li key={i}>
+                  <strong>
+                    {i + 1}. {sectionName(s.t)}
+                  </strong>
+                  <span>{s.memo}</span>
+                </li>
+              ),
+          )}
+        </ul>
       </section>
 
       {song.video_url && (
@@ -238,6 +283,24 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
           <h2>저작권 표기</h2>
           <p className="muted">{song.credit}</p>
         </section>
+      )}
+
+      {isLeader && (
+        <div className="bottom-actions">
+          {!next ? (
+            <a className="btn big" href="#/setlist/new">
+              새 콘티 만들기
+            </a>
+          ) : added ? (
+            <a className="btn big ghost" href={`#/setlist/${next.id}`}>
+              콘티에 넣었어요, 보러 가기
+            </a>
+          ) : (
+            <button type="button" className="btn big" onClick={addToNext}>
+              {dateLabel(next.service_date)} 콘티에 추가
+            </button>
+          )}
+        </div>
       )}
 
       {viewing && (

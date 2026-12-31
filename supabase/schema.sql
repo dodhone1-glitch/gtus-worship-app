@@ -1,4 +1,4 @@
--- 찬양팀 앱 데이터베이스 설계 (2단계: 팀, 팀원, 곡, 악보 파일)
+-- 찬양팀 앱 데이터베이스 설계 (팀, 팀원, 곡, 악보 파일, 콘티)
 -- Supabase 대시보드의 SQL Editor에 통째로 붙여 넣고 한 번 실행합니다.
 
 -- ───────── 테이블 ─────────
@@ -204,3 +204,158 @@ create policy "인도자는 악보 파일을 지운다" on storage.objects
     bucket_id = 'charts'
     and public.is_team_leader(((storage.foldername(name))[1])::uuid)
   );
+
+-- ───────── 3단계: 콘티와 송폼 ─────────
+
+alter table public.songs add constraint songs_id_team_key unique (id, team_id);
+alter table public.songs add constraint songs_default_form_check
+  check (jsonb_typeof(default_form) = 'array' and jsonb_array_length(default_form) <= 40);
+
+create table public.setlists (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references public.teams (id) on delete cascade,
+  service_date date not null,
+  title text not null default '' check (char_length(title) <= 60),
+  note text not null default '' check (char_length(note) <= 300),
+  created_by uuid not null references auth.users (id),
+  created_at timestamptz not null default now(),
+  unique (id, team_id)
+);
+create index setlists_team_idx on public.setlists (team_id, service_date desc);
+
+-- 콘티에 들어간 곡. 콘티에 쓰인 곡은 지울 수 없습니다(지난 기록 보존).
+create table public.setlist_items (
+  id uuid primary key default gen_random_uuid(),
+  setlist_id uuid not null,
+  song_id uuid not null,
+  team_id uuid not null references public.teams (id) on delete cascade,
+  position integer not null,
+  key text not null check (char_length(key) <= 4),
+  memo text not null default '' check (char_length(memo) <= 300),
+  -- null이면 곡의 기본 송폼을 따릅니다.
+  form jsonb check (form is null or (jsonb_typeof(form) = 'array' and jsonb_array_length(form) <= 40)),
+  created_at timestamptz not null default now(),
+  foreign key (setlist_id, team_id) references public.setlists (id, team_id) on delete cascade,
+  -- 팀을 통째로 지울 때는 함께 지워지도록 검사를 트랜잭션 끝으로 미룹니다.
+  foreign key (song_id, team_id) references public.songs (id, team_id) deferrable initially deferred,
+  unique (setlist_id, position) deferrable initially deferred
+);
+create index setlist_items_song_idx on public.setlist_items (song_id);
+
+alter table public.setlists enable row level security;
+alter table public.setlist_items enable row level security;
+
+revoke all on public.setlists, public.setlist_items from anon, authenticated;
+grant select, insert, update, delete on public.setlists to authenticated;
+grant select, insert, update, delete on public.setlist_items to authenticated;
+
+create policy "팀원은 콘티를 본다" on public.setlists
+  for select to authenticated using (public.is_team_member(team_id));
+create policy "인도자는 콘티를 만든다" on public.setlists
+  for insert to authenticated
+  with check (public.is_team_leader(team_id) and created_by = auth.uid());
+create policy "인도자는 콘티를 고친다" on public.setlists
+  for update to authenticated
+  using (public.is_team_leader(team_id)) with check (public.is_team_leader(team_id));
+create policy "인도자는 콘티를 지운다" on public.setlists
+  for delete to authenticated using (public.is_team_leader(team_id));
+
+create policy "팀원은 콘티의 곡을 본다" on public.setlist_items
+  for select to authenticated using (public.is_team_member(team_id));
+create policy "인도자는 콘티에 곡을 넣는다" on public.setlist_items
+  for insert to authenticated with check (public.is_team_leader(team_id));
+create policy "인도자는 콘티의 곡을 고친다" on public.setlist_items
+  for update to authenticated
+  using (public.is_team_leader(team_id)) with check (public.is_team_leader(team_id));
+create policy "인도자는 콘티에서 곡을 뺀다" on public.setlist_items
+  for delete to authenticated using (public.is_team_leader(team_id));
+
+-- 콘티의 팀을 찾고, 인도자가 아니면 멈춥니다. 같은 콘티를 동시에 고치지 않도록 잠급니다.
+create function public.lock_setlist(sid uuid) returns uuid
+language plpgsql security invoker set search_path = public as $$
+declare t uuid;
+begin
+  select team_id into t from setlists where id = sid for update;
+  if t is null or not is_team_leader(t) then
+    raise exception 'permission denied';
+  end if;
+  return t;
+end;
+$$;
+
+-- 곡을 콘티 맨 뒤에 넣습니다. 연주 키는 원키로 시작합니다.
+create function public.add_setlist_songs(sid uuid, song_ids uuid[]) returns void
+language plpgsql security invoker set search_path = public as $$
+declare t uuid := lock_setlist(sid);
+declare last integer;
+begin
+  select coalesce(max(position), 0) into last from setlist_items where setlist_id = sid;
+  insert into setlist_items (setlist_id, team_id, song_id, position, key)
+  select sid, t, s.id, last + p.ord, s.original_key
+  from unnest(song_ids) with ordinality as p(id, ord)
+  join songs s on s.id = p.id and s.team_id = t;
+end;
+$$;
+
+-- 순서를 한 번에 저장합니다. 그사이 곡이 늘거나 줄었으면 거절합니다.
+create function public.reorder_setlist(sid uuid, ids uuid[]) returns void
+language plpgsql security invoker set search_path = public as $$
+begin
+  perform lock_setlist(sid);
+  if (select count(*) from setlist_items where setlist_id = sid) <> cardinality(ids)
+     or (select count(*) from setlist_items where setlist_id = sid and id = any(ids)) <> cardinality(ids) then
+    raise exception 'setlist changed';
+  end if;
+  update setlist_items i set position = p.ord
+  from unnest(ids) with ordinality as p(id, ord)
+  where i.id = p.id and i.setlist_id = sid;
+end;
+$$;
+
+create function public.copy_setlist(source uuid, new_date date, new_title text, new_note text) returns uuid
+language plpgsql security invoker set search_path = public as $$
+declare t uuid := lock_setlist(source);
+declare new_id uuid;
+begin
+  insert into setlists (team_id, service_date, title, note, created_by)
+  values (t, new_date, new_title, new_note, auth.uid())
+  returning id into new_id;
+  insert into setlist_items (setlist_id, team_id, song_id, position, key, memo, form)
+  select new_id, t, song_id, position, key, memo, form from setlist_items where setlist_id = source;
+  return new_id;
+end;
+$$;
+
+-- 기본 송폼 저장. 화면을 연 뒤 바뀌었으면 거절하고,
+-- 콘티에서 열었으면 그 항목은 다시 기본 송폼을 따르게 합니다.
+create function public.save_default_form(song uuid, expected jsonb, value jsonb, item uuid default null) returns void
+language plpgsql security invoker set search_path = public as $$
+declare t uuid;
+begin
+  select team_id into t from songs where id = song;
+  if t is null or not is_team_leader(t) then
+    raise exception 'permission denied';
+  end if;
+  update songs set default_form = value where id = song and default_form = expected;
+  if not found then
+    raise exception 'form changed';
+  end if;
+  if item is not null then
+    update setlist_items set form = null where id = item and song_id = song;
+  end if;
+end;
+$$;
+
+revoke execute on function public.lock_setlist(uuid) from public, anon;
+revoke execute on function public.add_setlist_songs(uuid, uuid[]) from public, anon;
+revoke execute on function public.reorder_setlist(uuid, uuid[]) from public, anon;
+revoke execute on function public.copy_setlist(uuid, date, text, text) from public, anon;
+revoke execute on function public.save_default_form(uuid, jsonb, jsonb, uuid) from public, anon;
+grant execute on function public.lock_setlist(uuid) to authenticated;
+grant execute on function public.add_setlist_songs(uuid, uuid[]) to authenticated;
+grant execute on function public.reorder_setlist(uuid, uuid[]) to authenticated;
+grant execute on function public.copy_setlist(uuid, date, text, text) to authenticated;
+grant execute on function public.save_default_form(uuid, jsonb, jsonb, uuid) to authenticated;
+
+-- 실시간 반영
+alter publication supabase_realtime add table public.setlists, public.setlist_items, public.songs, public.charts;

@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
+import type { Section } from '../lib/form'
 
 type IconName =
   | 'list' | 'note' | 'team' | 'plus' | 'back' | 'close' | 'search'
-  | 'camera' | 'image' | 'pdf' | 'pencil' | 'video'
+  | 'calendar' | 'camera' | 'image' | 'pdf' | 'pencil' | 'video'
 
 const PATHS: Record<IconName, ReactNode> = {
   list: <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />,
@@ -26,6 +27,12 @@ const PATHS: Record<IconName, ReactNode> = {
     <>
       <circle cx="11" cy="11" r="7" />
       <path d="M20 20l-3.5-3.5" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
     </>
   ),
   camera: (
@@ -114,12 +121,12 @@ export function formKind(section: string): 'verse' | 'chorus' | 'bridge' | 'pre'
   return 'etc'
 }
 
-export function FormChips({ form, size = 'md' }: { form: string[]; size?: 'sm' | 'md' }) {
+export function FormChips({ form, size = 'md' }: { form: Section[]; size?: 'sm' | 'md' }) {
   return (
     <div className={`formchips ${size}`}>
       {form.map((s, i) => (
-        <span key={i} className={`formchip ${formKind(s)}`}>
-          {s}
+        <span key={i} className={`formchip ${formKind(s.t)}`}>
+          {s.t}
         </span>
       ))}
     </div>

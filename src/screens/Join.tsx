@@ -76,7 +76,7 @@ export default function Join({ code, onDone }: { code?: string; onDone: () => Pr
   return (
     <form className="screen join" onSubmit={submit}>
       <div aria-hidden="true">
-        <FormChips form={['I', 'V1', 'C', 'B', 'O']} />
+        <FormChips form={['I', 'V1', 'C', 'B', 'O'].map((t) => ({ t, memo: '' }))} />
       </div>
 
       <div className="stack-sm">

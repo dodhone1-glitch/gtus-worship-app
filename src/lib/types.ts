@@ -1,3 +1,5 @@
+import type { Section } from './form'
+
 export type Role = 'leader' | 'member'
 
 export type Membership = {
@@ -28,7 +30,7 @@ export type Song = {
   tags: string[]
   credit: string
   video_url: string
-  default_form: string[]
+  default_form: Section[]
   charts?: Pick<Chart, 'id' | 'key' | 'kind' | 'pages'>[]
 }
 

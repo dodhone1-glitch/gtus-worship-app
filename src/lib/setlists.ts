@@ -1,0 +1,86 @@
+import { db } from './supabase'
+import type { Section } from './form'
+
+export type Setlist = { id: string; service_date: string; title: string; note: string }
+
+export type SetlistItem = {
+  id: string
+  setlist_id: string
+  song_id: string
+  position: number
+  key: string
+  memo: string
+  // 비어 있으면(null) 곡의 기본 송폼을 따릅니다.
+  form: Section[] | null
+  songs: {
+    title: string
+    original_key: string
+    tempo: number | null
+    default_form: Section[]
+    charts: { key: string }[]
+  }
+}
+
+const SETLIST_COLS = 'id, service_date, title, note'
+const ITEM_COLS = 'id, setlist_id, song_id, position, key, memo, form, songs(title, original_key, tempo, default_form, charts(key))'
+
+// 새 날짜부터 늘어놓은 콘티 목록
+export async function listSetlists(teamId: string): Promise<Setlist[]> {
+  const { data, error } = await db()
+    .from('setlists')
+    .select(SETLIST_COLS)
+    .eq('team_id', teamId)
+    .order('service_date', { ascending: false })
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return data as Setlist[]
+}
+
+export async function listItems(setlistId: string): Promise<SetlistItem[]> {
+  const { data, error } = await db()
+    .from('setlist_items')
+    .select(ITEM_COLS)
+    .eq('setlist_id', setlistId)
+    .order('position')
+    .order('created_at')
+  if (error) throw error
+  return data as unknown as SetlistItem[]
+}
+
+// 콘티 맨 뒤에 곡을 넣습니다. 순서 번호와 연주 키(원키)는 서버가 정합니다.
+export async function addSongs(setlistId: string, songIds: string[]): Promise<void> {
+  const { error } = await db().rpc('add_setlist_songs', { sid: setlistId, song_ids: songIds })
+  if (error) throw error
+}
+
+// 고른 키의 악보가 없으면 true (악보를 하나도 안 올린 곡은 따로 알리지 않습니다)
+export function missingChart(item: SetlistItem): boolean {
+  return item.songs.charts.length > 0 && !item.songs.charts.some((c) => c.key === item.key)
+}
+
+// 권한이 없으면 서버는 오류 없이 0건으로 끝냅니다. 바뀐 것이 없으면 실패로 알립니다.
+export function mustChange(result: { data: unknown[] | null; error: unknown }): void {
+  if (result.error) throw result.error
+  if (!result.data || result.data.length === 0) throw new Error('setlist changed')
+}
+
+// 오늘 날짜를 기기 시간 기준의 YYYY-MM-DD로 돌려줍니다.
+export function today(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+// 처음 보여 줄 콘티: 오늘 이후 가장 가까운 날짜, 없으면 가장 최근에 지난 것
+export function currentSetlist(list: Setlist[]): Setlist | undefined {
+  const now = today()
+  const upcoming = list.filter((s) => s.service_date >= now)
+  return upcoming.length > 0 ? upcoming[upcoming.length - 1] : list[0]
+}
+
+export function dateLabel(date: string): string {
+  const [y, m, d] = date.split('-').map(Number)
+  const day = '일월화수목금토'.charAt(new Date(y, m - 1, d).getDay())
+  const year = y === new Date().getFullYear() ? '' : `${y}년 `
+  return `${year}${m}월 ${d}일 (${day})`
+}

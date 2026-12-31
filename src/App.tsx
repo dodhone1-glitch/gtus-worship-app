@@ -8,6 +8,12 @@ import Library from './screens/Library'
 import AddSong from './screens/AddSong'
 import SongDetail from './screens/SongDetail'
 import Team from './screens/Team'
+import SetlistScreen from './screens/Setlist'
+import Setlists from './screens/Setlists'
+import SetlistForm from './screens/SetlistForm'
+import AddToSetlist from './screens/AddToSetlist'
+import SetlistItemScreen from './screens/SetlistItem'
+import SongForm from './screens/SongForm'
 
 type Boot = 'loading' | 'no-config' | 'ready' | 'error'
 
@@ -128,41 +134,46 @@ export default function App() {
           code={code}
           onDone={async () => {
             await refresh()
-            go('/songs')
+            go('/setlist')
           }}
         />
       </div>
     )
   }
 
-  const [section, arg] = route
+  const [section, arg, sub, itemId, leaf] = route
   let screen
   let tab: 'setlist' | 'songs' | 'team' | null = null
 
   if (section === 'songs' && arg === 'new') {
     screen = <AddSong me={membership} />
+  } else if (section === 'songs' && arg && sub === 'form') {
+    screen = <SongForm key={arg} me={membership} songId={arg} />
   } else if (section === 'songs' && arg) {
-    screen = <SongDetail me={membership} songId={arg} />
+    screen = <SongDetail key={arg} me={membership} songId={arg} />
   } else if (section === 'team') {
     screen = <Team me={membership} onChanged={refresh} />
     tab = 'team'
-  } else if (section === 'setlist') {
-    screen = (
-      <main className="screen">
-        <h1>콘티</h1>
-        <div className="empty">
-          <p>콘티 만들기는 다음 단계에서 열려요.</p>
-          <p className="muted">먼저 곡 탭에서 우리 팀 곡과 악보를 등록해 두세요.</p>
-          <a className="btn" href="#/songs">
-            곡 탭으로 가기
-          </a>
-        </div>
-      </main>
-    )
+  } else if (section === 'setlist' && arg === 'list') {
+    screen = <Setlists me={membership} />
     tab = 'setlist'
-  } else {
+  } else if (section === 'setlist' && arg === 'new') {
+    screen = <SetlistForm me={membership} />
+  } else if (section === 'setlist' && arg && sub === 'edit') {
+    screen = <SetlistForm key={arg} me={membership} setlistId={arg} />
+  } else if (section === 'setlist' && arg && sub === 'add') {
+    screen = <AddToSetlist key={arg} me={membership} setlistId={arg} />
+  } else if (section === 'setlist' && arg && sub === 'item' && itemId && leaf === 'form') {
+    screen = <SongForm key={itemId} me={membership} setlistId={arg} itemId={itemId} />
+  } else if (section === 'setlist' && arg && sub === 'item' && itemId) {
+    screen = <SetlistItemScreen key={itemId} me={membership} setlistId={arg} itemId={itemId} />
+  } else if (section === 'songs' || section === 'join') {
     screen = <Library me={membership} />
     tab = 'songs'
+  } else {
+    // 앱을 열면 이번 콘티가 먼저 보입니다.
+    screen = <SetlistScreen key={arg ?? 'current'} me={membership} setlistId={section === 'setlist' ? arg : undefined} />
+    tab = 'setlist'
   }
 
   return (
