@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { db, errorText } from '../lib/supabase'
 import { go } from '../lib/route'
 import { loadCharts, takeFlash } from '../lib/charts'
+import { getSong } from '../lib/songs'
+import { useFresh } from '../lib/offline'
 import { addSongs, currentSetlist, dateLabel, listSetlists, today, type Setlist } from '../lib/setlists'
 import type { Chart, Membership, Song } from '../lib/types'
 import { FormChips, Icon, Notice } from '../components/ui'
@@ -42,21 +44,15 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
   }
 
   const load = useCallback(async () => {
-    const sb = db()
-    const { data, error: songError } = await sb
-      .from('songs')
-      .select('id, team_id, title, original_key, meter, tags, credit, videos, default_form')
-      .eq('id', songId)
-      .maybeSingle()
-    if (songError) throw songError
-    if (!data) throw new Error('곡을 찾지 못했어요. 지워졌을 수 있어요.')
+    const song = await getSong(songId)
     const { charts, urls } = await loadCharts(songId)
-    setLoaded({ song: data as Song, charts, urls })
+    setLoaded({ song, charts, urls })
   }, [songId])
 
   useEffect(() => {
     load().catch((e) => setError(errorText(e)))
   }, [load])
+  useFresh(() => void load().catch((e) => setError(errorText(e))))
 
   async function removeSong() {
     if (!loaded) return

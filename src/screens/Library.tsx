@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { db, errorText } from '../lib/supabase'
+import { errorText } from '../lib/supabase'
+import { listSongs } from '../lib/songs'
+import { useFresh } from '../lib/offline'
 import type { Membership, Song } from '../lib/types'
 import { Icon, Notice } from '../components/ui'
 
@@ -9,19 +11,13 @@ export default function Library({ me }: { me: Membership }) {
   const [query, setQuery] = useState('')
   const [tag, setTag] = useState('전체')
   const isLeader = me.role === 'leader'
+  useFresh(() => void listSongs(me.teamId).then(setSongs).catch(() => undefined))
 
   useEffect(() => {
     let cancelled = false
-    db()
-      .from('songs')
-      .select('id, team_id, title, original_key, meter, tags, credit, videos, default_form, charts(id, key, kind, pages)')
-      .eq('team_id', me.teamId)
-      .order('title')
-      .then(({ data, error: queryError }) => {
-        if (cancelled) return
-        if (queryError) setError(errorText(queryError))
-        else setSongs(data as unknown as Song[])
-      })
+    listSongs(me.teamId)
+      .then((rows) => !cancelled && setSongs(rows))
+      .catch((e) => !cancelled && setError(errorText(e)))
     return () => {
       cancelled = true
     }

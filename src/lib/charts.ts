@@ -1,6 +1,7 @@
 import type { Chart } from './types'
 import { db } from './supabase'
 import { shrinkImage } from './image'
+import { cached } from './offline'
 
 // 올리기 전 화면에 보이는 악보 한 벌: 같은 키의 사진 여러 장 또는 PDF 한 개
 export type Draft = { id: string; kind: 'image' | 'pdf'; key: string; files: File[] }
@@ -55,22 +56,40 @@ export function takeFlash(): string {
 
 export type SongCharts = { charts: Chart[]; urls: Record<string, string> }
 
+const CHART_COLS = 'id, song_id, key, kind, pages'
+
+export function songCharts(songId: string): Promise<Chart[]> {
+  return cached(`charts:song:${songId}`, async () => {
+    const { data, error } = await db().from('charts').select(CHART_COLS).eq('song_id', songId).order('created_at')
+    if (error) throw error
+    return (data ?? []) as Chart[]
+  })
+}
+
+export function chartsForSongs(songIds: string[]): Promise<Chart[]> {
+  return cached(`charts:songs:${[...songIds].sort().join()}`, async () => {
+    const { data, error } = await db().from('charts').select(CHART_COLS).in('song_id', songIds).order('created_at')
+    if (error) throw error
+    return (data ?? []) as Chart[]
+  })
+}
+
 export async function loadCharts(songId: string): Promise<SongCharts> {
-  const sb = db()
-  const { data, error } = await sb
-    .from('charts')
-    .select('id, song_id, key, kind, pages')
-    .eq('song_id', songId)
-    .order('created_at')
-  if (error) throw error
-  const charts = (data ?? []) as Chart[]
+  const charts = await songCharts(songId)
 
   // 악보 저장 공간은 비공개라서, 한 시간 동안만 열리는 주소를 받아 화면에 씁니다.
   const paths = charts.flatMap((c) => c.pages)
   const urls: Record<string, string> = {}
-  if (paths.length > 0) {
-    const { data: signed, error: signError } = await sb.storage.from('charts').createSignedUrls(paths, 3600)
-    if (signError) throw signError
+  if (paths.length > 0 && navigator.onLine) {
+    // 작은 그림 주소를 기다리느라 화면이 멈추지 않게, 3초 안에 못 받으면 그림 없이 보여 줍니다.
+    const signed = await Promise.race([
+      db()
+        .storage.from('charts')
+        .createSignedUrls(paths, 3600)
+        .then(({ data }) => data)
+        .catch(() => null),
+      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 3000)),
+    ])
     signed?.forEach((s) => {
       if (s.path && s.signedUrl) urls[s.path] = s.signedUrl
     })

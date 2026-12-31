@@ -2,11 +2,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import UpdateNotice from './components/UpdateNotice'
+import OfflineNotice from './components/OfflineNotice'
 import './styles.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <UpdateNotice />
+    <OfflineNotice />
     <App />
   </StrictMode>,
 )

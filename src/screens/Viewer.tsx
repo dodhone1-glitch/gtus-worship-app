@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { db, errorText } from '../lib/supabase'
+import { errorText } from '../lib/supabase'
+import { chartsForSongs, songCharts } from '../lib/charts'
+import { getSong } from '../lib/songs'
 import { leave } from '../lib/route'
 import { useLive } from '../lib/live'
 import { useWakeLock } from '../lib/wake'
 import { keepPdfs, pdfDoc } from '../lib/pdf'
-import { chartFile } from '../lib/files'
+import { chartFile, keepFile } from '../lib/files'
 import { listItems } from '../lib/setlists'
 import type { Section } from '../lib/form'
 import type { Chart } from '../lib/types'
@@ -18,18 +20,12 @@ type Entry = { id: string; songId: string; title: string; key: string; memo: str
 // page가 -1이면 '마지막 쪽' (PDF는 열어 봐야 쪽 수를 압니다)
 type Place = { id: string; page: number }
 
-const CHART_COLS = 'id, song_id, key, kind, pages'
 const startKey = (key: string) => key.split('-')[0]
 
 async function loadSetlist(setlistId: string): Promise<Entry[]> {
   const items = await listItems(setlistId)
   if (items.length === 0) return []
-  const { data, error } = await db()
-    .from('charts')
-    .select(CHART_COLS)
-    .in('song_id', items.map((x) => x.song_id))
-    .order('created_at')
-  if (error) throw error
+  const data = await chartsForSongs(items.map((x) => x.song_id))
   return items.map((x) => ({
     id: x.id,
     songId: x.song_id,
@@ -37,28 +33,21 @@ async function loadSetlist(setlistId: string): Promise<Entry[]> {
     key: x.key,
     memo: x.memo,
     form: x.form ?? x.songs.default_form,
-    charts: (data as Chart[]).filter((c) => c.song_id === x.song_id),
+    charts: data.filter((c) => c.song_id === x.song_id),
   }))
 }
 
 async function loadSong(songId: string): Promise<Entry[]> {
-  const sb = db()
-  const [song, charts] = await Promise.all([
-    sb.from('songs').select('title, original_key, default_form').eq('id', songId).maybeSingle(),
-    sb.from('charts').select(CHART_COLS).eq('song_id', songId).order('created_at'),
-  ])
-  if (song.error) throw song.error
-  if (charts.error) throw charts.error
-  if (!song.data) throw new Error('곡을 찾지 못했어요. 지워졌을 수 있어요.')
+  const [song, charts] = await Promise.all([getSong(songId), songCharts(songId)])
   return [
     {
       id: songId,
       songId,
-      title: song.data.title,
-      key: song.data.original_key,
+      title: song.title,
+      key: song.original_key,
       memo: '',
-      form: song.data.default_form as Section[],
-      charts: charts.data as Chart[],
+      form: song.default_form,
+      charts,
     },
   ]
 }
@@ -73,16 +62,25 @@ export default function Viewer({ setlistId, songId, startId }: { setlistId?: str
   const [bars, setBars] = useState(true)
   useWakeLock()
 
+  const request = useRef(0)
   const load = useCallback(() => {
+    // 먼저 보낸 요청이 늦게 도착해 새 내용을 덮지 않게 합니다.
+    const mine = ++request.current
     ;(setlistId ? loadSetlist(setlistId) : loadSong(songId!))
       .then((list) => {
+        if (mine !== request.current) return
         setEntries(list)
         setError('')
       })
-      .catch((e) => setError(errorText(e)))
+      .catch((e) => mine === request.current && setError(errorText(e)))
   }, [setlistId, songId])
   useEffect(load, [load])
   useLive(load)
+
+  // 곡 하나를 열면 그 곡의 악보는 안 넘겨 본 쪽까지 저장해 둡니다. (콘티는 콘티 화면에서 저장)
+  useEffect(() => {
+    if (!setlistId) entries?.forEach((e) => e.charts.forEach((c) => c.pages.forEach((p) => void keepFile(p))))
+  }, [entries, setlistId])
 
   // 주소의 startId는 콘티에서는 곡 항목, 곡 화면에서는 악보입니다.
   const chartOf = (entry: Entry): Chart | undefined =>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { db, errorText, loadClient } from './lib/supabase'
 import { go, useRoute } from './lib/route'
+import { cached, isOfflineError, useFresh } from './lib/offline'
 import type { Membership, Role } from './lib/types'
 import { Notice, TabBar } from './components/ui'
 import Join from './screens/Join'
@@ -26,6 +27,36 @@ type MemberRow = {
   teams: { name: string; invite_code: string } | { name: string; invite_code: string }[] | null
 }
 
+async function fetchMembership(): Promise<Membership | null> {
+  const sb = db()
+  const { data: sessionData, error: sessionError } = await sb.auth.getSession()
+  const user = sessionData.session?.user
+  if (!user) {
+    // 연결이 끊겨 로그인 갱신에 실패한 것은 '나간 것'이 아닙니다.
+    if (sessionError && isOfflineError(sessionError)) throw sessionError
+    return null
+  }
+  const { data, error: queryError } = await sb
+    .from('team_members')
+    .select('team_id, name, parts, role, teams(name, invite_code)')
+    .eq('user_id', user.id)
+    .order('joined_at')
+    .limit(1)
+  if (queryError) throw queryError
+  const row = (data as unknown as MemberRow[])[0]
+  const team = row && (Array.isArray(row.teams) ? row.teams[0] : row.teams)
+  if (!row || !team) return null
+  return {
+    teamId: row.team_id,
+    teamName: team.name,
+    inviteCode: team.invite_code,
+    userId: user.id,
+    myName: row.name,
+    parts: row.parts,
+    role: row.role,
+  }
+}
+
 export default function App() {
   const [boot, setBoot] = useState<Boot>('loading')
   const [membership, setMembership] = useState<Membership | null>(null)
@@ -34,36 +65,11 @@ export default function App() {
 
   // 로그인 상태와 내가 속한 팀을 서버에서 다시 읽습니다.
   const refresh = useCallback(async () => {
-    const sb = db()
-    const { data: sessionData } = await sb.auth.getSession()
-    const user = sessionData.session?.user
-    if (!user) {
-      setMembership(null)
-      return
-    }
-    const { data, error: queryError } = await sb
-      .from('team_members')
-      .select('team_id, name, parts, role, teams(name, invite_code)')
-      .eq('user_id', user.id)
-      .order('joined_at')
-      .limit(1)
-    if (queryError) throw queryError
-    const row = (data as unknown as MemberRow[])[0]
-    const team = row && (Array.isArray(row.teams) ? row.teams[0] : row.teams)
-    if (!row || !team) {
-      setMembership(null)
-      return
-    }
-    setMembership({
-      teamId: row.team_id,
-      teamName: team.name,
-      inviteCode: team.invite_code,
-      userId: user.id,
-      myName: row.name,
-      parts: row.parts,
-      role: row.role,
-    })
+    // 인터넷이 없으면 마지막으로 확인한 내 정보로 들어갑니다.
+    setMembership(await cached('me', fetchMembership))
   }, [])
+
+  useFresh(() => void refresh().catch(() => undefined))
 
   useEffect(() => {
     let cancelled = false

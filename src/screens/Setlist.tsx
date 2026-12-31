@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { db, errorText } from '../lib/supabase'
 import { go } from '../lib/route'
 import { useLive } from '../lib/live'
-import { currentSetlist, dateLabel, listItems, listSetlists, missingChart, mustChange, type Setlist, type SetlistItem } from '../lib/setlists'
+import { useSaveSetlist } from '../lib/save'
+import { currentSetlist, dateLabel, listItems, listSetlists, missingChart, mustChange, today, type Setlist, type SetlistItem } from '../lib/setlists'
 import type { Membership } from '../lib/types'
 import { FormChips, Icon, Notice } from '../components/ui'
 
@@ -59,6 +60,10 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
     void load()
   }, [load])
   useLive(load)
+
+  // 이번 콘티와 다가오는 콘티의 악보는 인터넷 없이 열 수 있게 미리 저장합니다.
+  const keep = loaded?.setlist && (!setlistId || loaded.setlist.service_date >= today())
+  const saving = useSaveSetlist(me.teamId, keep ? loaded.items : null)
 
   async function run(work: () => Promise<void>) {
     if (busy) return
@@ -143,6 +148,15 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
               <Icon name="note" size={20} />
               악보 보기
             </a>
+          )}
+          {saving && saving.total > 0 && (
+            <p className="hint" role="status">
+              {!saving.finished
+                ? `악보를 저장하는 중이에요 (${saving.done}/${saving.total})`
+                : saving.done === saving.total
+                  ? '악보를 저장했어요. 인터넷이 없어도 열 수 있어요.'
+                  : '악보를 다 저장하지 못했어요. 앱을 다시 열면 이어서 저장해요.'}
+            </p>
           )}
           <ol className="rows">
             {loaded.items.map((item, i) => {

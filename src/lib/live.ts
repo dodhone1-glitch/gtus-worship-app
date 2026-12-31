@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { db } from './supabase'
+import { FRESH } from './offline'
 
 const TABLES = ['setlists', 'setlist_items', 'songs', 'charts']
 
@@ -27,9 +28,13 @@ export function useLive(reload: () => void): void {
       if (document.visibilityState === 'visible') soon()
     }
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', soon)
+    window.addEventListener(FRESH, soon)
     return () => {
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', soon)
+      window.removeEventListener(FRESH, soon)
       void sb.removeChannel(channel)
     }
   }, [])

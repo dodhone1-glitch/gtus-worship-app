@@ -1,0 +1,67 @@
+// 휴대폰에 남겨 두는 저장소(IndexedDB). files는 악보 파일, data는 마지막으로 받은 목록입니다.
+// 저장이 막힌 환경에서는 조용히 건너뜁니다.
+type Name = 'files' | 'data'
+
+let opening: Promise<IDBDatabase> | null = null
+
+function open(): Promise<IDBDatabase> {
+  opening ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open('gtus-offline', 1)
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore('files')
+      req.result.createObjectStore('data')
+    }
+    req.onsuccess = () => {
+      // iOS는 뒤에 둔 앱의 연결을 끊을 수 있어, 끊기면 다음에 다시 엽니다.
+      req.result.onclose = () => (opening = null)
+      resolve(req.result)
+    }
+    req.onerror = () => reject(req.error)
+    // 열기가 끝나지 않는 일이 있어도 화면이 멈추지 않게 합니다.
+    window.setTimeout(() => reject(new Error('indexedDB timeout')), 3000)
+  })
+  opening.catch(() => (opening = null))
+  return opening
+}
+
+// iOS는 뒤에 있던 앱의 저장소 연결을 알리지 않고 끊기도 해서, 실패하면 다시 열어 한 번 더 합니다.
+async function use<T>(work: (db: IDBDatabase) => Promise<T>): Promise<T> {
+  try {
+    return await work(await open())
+  } catch {
+    opening = null
+    return work(await open())
+  }
+}
+
+export async function read<T>(name: Name, key: string): Promise<T | undefined> {
+  try {
+    return await use(
+      (db) =>
+        new Promise<T | undefined>((resolve, reject) => {
+          const req = db.transaction(name).objectStore(name).get(key)
+          req.onsuccess = () => resolve(req.result as T | undefined)
+          req.onerror = () => reject(req.error)
+        }),
+    )
+  } catch {
+    return undefined
+  }
+}
+
+export async function write(name: Name, key: string, value: unknown): Promise<boolean> {
+  try {
+    await use(
+      (db) =>
+        new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(name, 'readwrite')
+          tx.objectStore(name).put(value, key)
+          tx.oncomplete = () => resolve()
+          tx.onerror = tx.onabort = () => reject(tx.error)
+        }),
+    )
+    return true
+  } catch {
+    return false
+  }
+}

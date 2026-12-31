@@ -1,4 +1,5 @@
 import { db } from './supabase'
+import { cached } from './offline'
 import type { Section } from './form'
 import type { Video } from './types'
 
@@ -20,34 +21,38 @@ export type SetlistItem = {
     original_key: string
     default_form: Section[]
     videos: Video[]
-    charts: { key: string }[]
+    charts: { id: string; key: string }[]
   }
 }
 
 const SETLIST_COLS = 'id, service_date, title, note'
-const ITEM_COLS = 'id, setlist_id, song_id, position, key, memo, video, form, songs(title, original_key, default_form, videos, charts(key))'
+const ITEM_COLS = 'id, setlist_id, song_id, position, key, memo, video, form, songs(title, original_key, default_form, videos, charts(id, key))'
 
 // 새 날짜부터 늘어놓은 콘티 목록
-export async function listSetlists(teamId: string): Promise<Setlist[]> {
-  const { data, error } = await db()
-    .from('setlists')
-    .select(SETLIST_COLS)
-    .eq('team_id', teamId)
-    .order('service_date', { ascending: false })
-    .order('created_at', { ascending: false })
-  if (error) throw error
-  return data as Setlist[]
+export function listSetlists(teamId: string): Promise<Setlist[]> {
+  return cached(`setlists:${teamId}`, async () => {
+    const { data, error } = await db()
+      .from('setlists')
+      .select(SETLIST_COLS)
+      .eq('team_id', teamId)
+      .order('service_date', { ascending: false })
+      .order('created_at', { ascending: false })
+    if (error) throw error
+    return data as Setlist[]
+  })
 }
 
-export async function listItems(setlistId: string): Promise<SetlistItem[]> {
-  const { data, error } = await db()
-    .from('setlist_items')
-    .select(ITEM_COLS)
-    .eq('setlist_id', setlistId)
-    .order('position')
-    .order('created_at')
-  if (error) throw error
-  return data as unknown as SetlistItem[]
+export function listItems(setlistId: string): Promise<SetlistItem[]> {
+  return cached(`items:${setlistId}`, async () => {
+    const { data, error } = await db()
+      .from('setlist_items')
+      .select(ITEM_COLS)
+      .eq('setlist_id', setlistId)
+      .order('position')
+      .order('created_at')
+    if (error) throw error
+    return data as unknown as SetlistItem[]
+  })
 }
 
 // 콘티 맨 뒤에 곡을 넣습니다. 순서 번호와 연주 키(원키)는 서버가 정합니다.
