@@ -75,9 +75,21 @@ export function HomeAppCard({ role }: { role: Role }) {
       <section className="card-box">
         <h2>앱 아이콘 만들기</h2>
         <p className="muted">
-          휴대폰의 앱들이 있는 첫 화면에 아이콘을 만들면, 눌러서 바로 열 수 있어요. 지금 쓰는 브라우저의 메뉴에서
-          ‘홈 화면에 추가’를 눌러 주세요.
+          휴대폰의 앱들이 있는 첫 화면에 아이콘을 만들면, 눌러서 바로 열 수 있어요. 지금 쓰는 브라우저에서 그대로 해
+          주세요.
         </p>
+        <h3 className="label">Chrome</h3>
+        <ol className="steps">
+          <li>오른쪽 위 ⋮ 누르기</li>
+          <li>‘홈 화면에 추가’ 누르기</li>
+          <li>‘설치’ 누르기</li>
+        </ol>
+        <h3 className="label">삼성 인터넷</h3>
+        <ol className="steps">
+          <li>아래 ≡ 누르기</li>
+          <li>‘현재 페이지 추가’ 누르기</li>
+          <li>‘홈 화면’ 누르기</li>
+        </ol>
       </section>
     )
   }

@@ -5,6 +5,13 @@ import UpdateNotice from './components/UpdateNotice'
 import OfflineNotice from './components/OfflineNotice'
 import './styles.css'
 
+// 아이콘 만들기 안내가 팀 탭에 있어, 그 화면 주소로 아이콘이 만들어지기도 합니다.
+// 새로 열 때는 콘티부터 보여 줍니다(새로고침은 보던 화면 그대로).
+const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
+if (window.location.hash === '#/team' && entry?.type !== 'reload') {
+  window.history.replaceState(null, '', '#/setlist')
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <UpdateNotice />
