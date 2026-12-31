@@ -1,7 +1,7 @@
 import { db } from './supabase'
 import { cached } from './offline'
 import type { Section } from './form'
-import type { Video } from './types'
+import type { SheetRef, Video } from './types'
 
 export type Setlist = { id: string; service_date: string; title: string; note: string }
 
@@ -16,6 +16,8 @@ export type SetlistItem = {
   video: string
   // 비어 있으면(null) 곡의 기본 송폼을 따릅니다.
   form: Section[] | null
+  // 보여 주기로 고른 악보. 비어 있으면(null) 연주 키에 맞는 악보를 모두 보여 줍니다.
+  sheets?: SheetRef[] | null
   songs: {
     title: string
     original_key: string
@@ -26,7 +28,7 @@ export type SetlistItem = {
 }
 
 const SETLIST_COLS = 'id, service_date, title, note'
-const ITEM_COLS = 'id, setlist_id, song_id, position, key, memo, video, form, songs(title, original_key, default_form, videos, charts(id, key))'
+const ITEM_COLS = 'id, setlist_id, song_id, position, key, memo, video, form, sheets, songs(title, original_key, default_form, videos, charts(id, key))'
 
 // 새 날짜부터 늘어놓은 콘티 목록
 export function listSetlists(teamId: string): Promise<Setlist[]> {
@@ -64,7 +66,15 @@ export async function addSongs(setlistId: string, songIds: string[]): Promise<vo
 // 시작 키의 악보가 없으면 true. 전조 곡('C-D')은 시작 키가 같으면 있는 것으로 봅니다.
 // (악보를 하나도 안 올린 곡은 따로 알리지 않습니다)
 export function missingChart(item: SetlistItem): boolean {
+  // 보여 줄 악보를 골라 두었으면 알릴 것이 없습니다.
+  if (item.sheets?.some((s) => item.songs.charts.some((c) => c.id === s.c))) return false
   return item.songs.charts.length > 0 && !item.songs.charts.some((c) => c.key.split('-')[0] === item.key.split('-')[0])
+}
+
+// 고른 악보 가운데 이번 시작 키의 악보가 하나도 없으면 true.
+export function pickedOtherKey(key: string, sheets: SheetRef[], charts: { id: string; key: string }[]): boolean {
+  const picked = charts.filter((c) => sheets.some((s) => s.c === c.id))
+  return picked.length > 0 && !picked.some((c) => c.key.split('-')[0] === key.split('-')[0])
 }
 
 // 권한이 없으면 서버는 오류 없이 0건으로 끝냅니다. 바뀐 것이 없으면 실패로 알립니다.

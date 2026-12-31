@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { db, errorText } from '../lib/supabase'
 import { go } from '../lib/route'
 import { useLive } from '../lib/live'
-import { listItems, missingChart, mustChange, type SetlistItem } from '../lib/setlists'
-import type { Membership } from '../lib/types'
+import { listItems, missingChart, mustChange, pickedOtherKey, type SetlistItem } from '../lib/setlists'
+import type { Membership, SheetRef } from '../lib/types'
+import SheetPicker from '../components/SheetPicker'
 import KeyPicker from '../components/KeyPicker'
 import VideoCard from '../components/VideoCard'
 import { FormChips, Icon, Notice } from '../components/ui'
@@ -24,9 +25,10 @@ export default function SetlistItemScreen({
   const [key, setKey] = useState<string | null>(null)
   const [memo, setMemo] = useState<string | null>(null)
   const [video, setVideo] = useState<string | null>(null)
+  const [sheets, setSheets] = useState<SheetRef[] | null>(null)
   const [busy, setBusy] = useState(false)
   // 고치기 시작할 때의 값. 그사이 다른 사람이 바꿨으면 덮어쓰지 않습니다.
-  const [start, setStart] = useState<{ key: string; memo: string; video: string } | null>(null)
+  const [start, setStart] = useState<{ key: string; memo: string; video: string; sheets?: SheetRef[] | null } | null>(null)
   const isLeader = me.role === 'leader'
   const back = `#/setlist/${setlistId}`
 
@@ -49,22 +51,29 @@ export default function SetlistItemScreen({
     setSaveError('')
     const before = start ?? item
     try {
-      mustChange(
-        await db()
-          .from('setlist_items')
-          .update({ key: key ?? before.key, memo: (memo ?? before.memo).trim(), video: video ?? before.video })
-          .eq('id', item.id)
-          .eq('key', before.key)
-          .eq('memo', before.memo)
-          .eq('video', before.video)
-          .select('id'),
-      )
+      let query = db()
+        .from('setlist_items')
+        .update({
+          key: key ?? before.key,
+          memo: (memo ?? before.memo).trim(),
+          video: video ?? before.video,
+          // 손대지 않았으면 그대로 둡니다. 모두 해제하면 비워서 기본대로 보여 줍니다.
+          ...(sheets && { sheets: sheets.length > 0 ? sheets : null }),
+        })
+        .eq('id', item.id)
+        .eq('key', before.key)
+        .eq('memo', before.memo)
+        .eq('video', before.video)
+      // 악보 선택을 바꿀 때는, 그사이 다른 사람이 바꾼 선택을 덮지 않습니다.
+      if (sheets) query = before.sheets ? query.eq('sheets', JSON.stringify(before.sheets)) : query.is('sheets', null)
+      mustChange(await query.select('id'))
       go(`/setlist/${setlistId}`)
     } catch (err) {
       setSaveError(errorText(err))
       setKey(null)
       setMemo(null)
       setVideo(null)
+      setSheets(null)
       setStart(null)
       setBusy(false)
       load()
@@ -72,7 +81,7 @@ export default function SetlistItemScreen({
   }
 
   function begin() {
-    if (item && !start) setStart({ key: item.key, memo: item.memo, video: item.video })
+    if (item && !start) setStart({ key: item.key, memo: item.memo, video: item.video, sheets: item.sheets })
   }
 
   const form = item ? (item.form ?? item.songs.default_form) : []
@@ -157,8 +166,16 @@ export default function SetlistItemScreen({
               {!picked && (video ?? item.video) && (
                 <Notice kind="info">고른 영상이 곡 정보에서 바뀌었어요. 다시 골라 저장해 주세요.</Notice>
               )}
-              <button className="btn" type="submit" disabled={busy || (key === null && memo === null && video === null)}>
-                키, 메모, 영상 저장
+              <SheetPicker
+                songId={item.song_id}
+                value={sheets ?? item.sheets ?? []}
+                onChange={(next) => {
+                  begin()
+                  setSheets(next)
+                }}
+              />
+              <button className="btn" type="submit" disabled={busy || (key === null && memo === null && video === null && sheets === null)}>
+                키, 메모, 영상, 악보 저장
               </button>
             </>
           ) : (
@@ -174,6 +191,9 @@ export default function SetlistItemScreen({
           )}
 
           {missingChart(item) && <Notice kind="info">{item.key}키 악보가 아직 없어요.</Notice>}
+          {pickedOtherKey(key ?? item.key, sheets ?? item.sheets ?? [], item.songs.charts) && (
+            <Notice kind="info">고른 악보에 {(key ?? item.key).split('-')[0]}키 악보가 없어요. 보여 줄 악보를 확인해 주세요.</Notice>
+          )}
 
           <section className="stack-sm">
             <div className="title-row center-y">

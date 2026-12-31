@@ -460,3 +460,22 @@ language sql security definer set search_path = public as $$
 $$;
 revoke execute on function public.delete_team_notes(uuid[]) from public, anon;
 grant execute on function public.delete_team_notes(uuid[]) to authenticated;
+
+-- ───────── 콘티에서 보여 줄 악보 ─────────
+-- [{"c": 악보 ID, "p": 쪽(0부터)}]. 비어 있으면(null) 연주 키에 맞는 악보를 모두 보여 줍니다.
+alter table public.setlist_items add column sheets jsonb
+  check (sheets is null or (jsonb_typeof(sheets) = 'array' and jsonb_array_length(sheets) between 1 and 60));
+
+create or replace function public.copy_setlist(source uuid, new_date date, new_title text, new_note text) returns uuid
+language plpgsql security invoker set search_path = public as $$
+declare t uuid := lock_setlist(source);
+declare new_id uuid;
+begin
+  insert into setlists (team_id, service_date, title, note, created_by)
+  values (t, new_date, new_title, new_note, auth.uid())
+  returning id into new_id;
+  insert into setlist_items (setlist_id, team_id, song_id, position, key, memo, form, video, sheets)
+  select new_id, t, song_id, position, key, memo, form, video, sheets from setlist_items where setlist_id = source;
+  return new_id;
+end;
+$$;

@@ -9,7 +9,7 @@ import { keepPdfs, pdfDoc } from '../lib/pdf'
 import { chartFile, keepFile } from '../lib/files'
 import { listItems } from '../lib/setlists'
 import type { Section } from '../lib/form'
-import type { Chart } from '../lib/types'
+import type { Chart, SheetRef } from '../lib/types'
 import { FormChips, Icon, Notice } from '../components/ui'
 import { chartLabel } from '../components/ChartList'
 import SheetPage from '../components/SheetPage'
@@ -20,7 +20,9 @@ import { extend, fitted, handleAt, hit, inText, moved, sized, HANDLE, HI_WIDTH, 
 import { newId } from '../lib/id'
 
 // 뷰어에서 넘겨 보는 곡 하나
-type Entry = { id: string; songId: string; title: string; key: string; memo: string; form: Section[]; charts: Chart[] }
+type Entry = { id: string; songId: string; title: string; key: string; memo: string; form: Section[]; charts: Chart[]; sheets: SheetRef[] }
+// 화면에 넘겨 보는 한 쪽: 어느 악보의 몇 번째 쪽인지
+type Sheet = { chart: Chart; index: number }
 // page가 -1이면 '마지막 쪽' (PDF는 열어 봐야 쪽 수를 압니다)
 type Place = { id: string; page: number }
 
@@ -38,6 +40,7 @@ async function loadSetlist(setlistId: string): Promise<Entry[]> {
     memo: x.memo,
     form: x.form ?? x.songs.default_form,
     charts: data.filter((c) => c.song_id === x.song_id),
+    sheets: x.sheets ?? [],
   }))
 }
 
@@ -52,6 +55,7 @@ async function loadSong(songId: string): Promise<Entry[]> {
       memo: '',
       form: song.default_form,
       charts,
+      sheets: [],
     },
   ]
 }
@@ -122,7 +126,28 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
     entry.charts.find((c) => startKey(c.key) === startKey(entry.key)) ??
     entry.charts[0]
 
+  // 콘티에서 골라 둔 악보. 그사이 지워진 것은 뺍니다. 하나도 안 남으면 기본대로 보여 줍니다.
+  const chosenSheets = (entry: Entry): Sheet[] =>
+    entry.sheets.flatMap((s) => {
+      const chart = entry.charts.find((c) => c.id === s.c)
+      return chart && (chart.kind === 'pdf' || s.p < chart.pages.length) ? [{ chart, index: s.p }] : []
+    })
+  const sheetAt = (entry: Entry, at: number): Sheet | undefined => {
+    const picks = chosenSheets(entry)
+    if (picks.length > 0) return picks[at]
+    const chart = chartOf(entry)
+    return chart && { chart, index: at }
+  }
+  const chartsOf = (entry: Entry): Chart[] => {
+    const picks = chosenSheets(entry)
+    if (picks.length > 0) return [...new Set(picks.map((s) => s.chart))]
+    const chart = chartOf(entry)
+    return chart ? [chart] : []
+  }
+
   const countOf = (entry: Entry): number | undefined => {
+    const picks = chosenSheets(entry).length
+    if (picks > 0) return picks
     const chart = chartOf(entry)
     if (!chart) return 1
     return chart.kind === 'image' ? chart.pages.length : counts[chart.id]
@@ -144,13 +169,14 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
   const page = count === undefined ? Math.max(0, wanted) : wanted < 0 ? count - 1 : Math.min(wanted, count - 1)
 
   // 지금 곡과 앞뒤 곡의 PDF 쪽 수를 알아 두고, 첫 쪽 파일을 미리 받습니다.
-  const near = entries ? [entries[index - 1], entries[index], entries[index + 1]].flatMap((e) => (e ? [chartOf(e)] : [])) : []
-  const nearIds = near.map((c) => c?.id).join()
-  const notesOf = useNotes(userId, near.flatMap((c) => (c ? [c.id] : [])))
+  const near = entries ? [entries[index - 1], entries[index], entries[index + 1]].flatMap((e) => (e ? chartsOf(e) : [])) : []
+  const nearIds = near.map((c) => c.id).join()
+  // 필기는 콘티에서만 보고 씁니다. 곡 탭에서 연 악보에는 보이지 않습니다.
+  const loaded = useNotes(userId, setlistId ? near.map((c) => c.id) : [])
+  const notesOf = setlistId ? loaded : null
   useEffect(() => {
-    keepPdfs(near.flatMap((c) => (c?.kind === 'pdf' ? [c.pages[0]] : [])))
+    keepPdfs(near.flatMap((c) => (c.kind === 'pdf' ? [c.pages[0]] : [])))
     for (const chart of near) {
-      if (!chart) continue
       if (chart.kind === 'image') chartFile(chart.pages[0]).catch(() => undefined)
       else
         pdfDoc(chart.pages[0])
@@ -164,7 +190,8 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
   }, [])
 
   // 다른 쪽으로 가면 되돌리기와 쓰던 글자는 버립니다.
-  const spotKey = `${entry?.id}:${page}:${entry && chartOf(entry)?.id}`
+  const here = entry && sheetAt(entry, page)
+  const spotKey = `${entry?.id}:${here?.chart.id}:${here?.index}`
   useEffect(() => {
     setUndo([])
     setTyping(null)
@@ -197,18 +224,20 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
     )
   }
 
-  const chart = chartOf(entry)
+  const chart = here?.chart
+  // 필기는 악보 안의 쪽 번호에 붙습니다.
+  const leaf = here?.index ?? 0
 
   function slideAt(e: Entry, p: number): Slide {
-    const c = chartOf(e)
-    if (!c) {
+    const place = p < 0 ? (countOf(e) ?? 1) - 1 : p
+    const sheet = sheetAt(e, place)
+    if (!sheet) {
       return {
         id: `${e.id}:none`,
         node: <p className="sheet-state">아직 올린 악보가 없어요.</p>,
       }
     }
-    const total = countOf(e)
-    const at = p < 0 ? (total ?? 1) - 1 : p
+    const { chart: c, index: at } = sheet
     const overlay = (ratio: number) => {
       bottoms.current.set(`${c.id}:${at}`, 1 / ratio)
       const hidden = new Set(stroke?.erased.map((x) => x.id))
@@ -254,7 +283,7 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
   const change = (next: Stroke | null) => setStroke((strokeRef.current = next))
   // 지우개와 글자 고르기는 지금 고른 쪽(내 필기 또는 팀 필기)에만 닿습니다.
   const editable = (chartId: string, at: number) => (notesOf?.(chartId, at) ?? []).filter((x) => Boolean(x.shared) === team)
-  const chosen = chart && tool === 'text' ? editable(chart.id, page).find((x) => x.id === focusId) : undefined
+  const chosen = chart && tool === 'text' ? editable(chart.id, leaf).find((x) => x.id === focusId) : undefined
 
   const bottomOf = (chartId: string, at: number) => bottoms.current.get(`${chartId}:${at}`) ?? 1.5
 
@@ -275,16 +304,16 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
     finger: tool === 'text',
     start(at, px) {
       if (!chart || !notesOf) return
-      const base: Stroke = { chartId: chart.id, page, last: at, erased: [], shape: null }
+      const base: Stroke = { chartId: chart.id, page: leaf, last: at, erased: [], shape: null }
       if (tool === 'pen' || tool === 'hi') {
         base.shape = { t: tool, w: tool === 'pen' ? PEN_WIDTH : HI_WIDTH, p: extend([], at) }
       }
-      if (tool === 'erase') base.erased = hit(editable(chart.id, page), at, at)
+      if (tool === 'erase') base.erased = hit(editable(chart.id, leaf), at, at)
       if (tool === 'text' && !typing) {
         // 글자 위를 잡으면 옮기기, 바깥의 손잡이를 잡으면 크기
-        const texts = [...editable(chart.id, page)].reverse()
+        const texts = [...editable(chart.id, leaf)].reverse()
         const on = (reach: number) => texts.find((x) => x.data.t === 'text' && inText(x.data, at, reach))
-        const handle = chosen?.data.t === 'text' ? handleAt(chosen.data, bottomOf(chart.id, page)) : null
+        const handle = chosen?.data.t === 'text' ? handleAt(chosen.data, bottomOf(chart.id, leaf)) : null
         const onHandle = !on(0) && handle && Math.hypot(at.x - handle.x, at.y - handle.y) < Math.max(24 * px, HANDLE)
         const note = onHandle ? chosen : on(0) ?? on(8 * px)
         if (note) {
@@ -407,7 +436,7 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
               </div>
               {entry.form.length > 0 && <FormChips form={entry.form} />}
               {memos.length > 0 && <p className="viewer-memo">{memos.join(' / ')}</p>}
-              {entry.charts.length > 1 && (
+              {entry.charts.length > 1 && chosenSheets(entry).length === 0 && (
                 <select
                   className="viewer-chart"
                   aria-label="볼 악보"
@@ -426,7 +455,9 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
               )}
               {chart && startKey(chart.key) !== startKey(entry.key) && (
                 <p className="viewer-warn">
-                  {entry.key}키 악보가 없어 {chart.key}키 악보를 보여 드려요
+                  {chosenSheets(entry).length > 0
+                    ? `이번 키는 ${entry.key}, 지금 악보는 ${chart.key}키예요`
+                    : `${entry.key}키 악보가 없어 ${chart.key}키 악보를 보여 드려요`}
                 </p>
               )}
               {error && <Notice>{error}</Notice>}

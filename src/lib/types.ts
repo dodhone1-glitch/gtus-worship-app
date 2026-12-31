@@ -41,3 +41,6 @@ export const PARTS = ['인도', '보컬', '건반', '기타', '베이스', '드�
 export const KEYS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
 export const METERS = ['4/4', '3/4', '6/8', '12/8']
 export const BASE_TAGS = ['빠른 곡', '느린 곡', '감사', '성찬']
+
+// 콘티에서 보여 주기로 고른 악보 한 쪽 (c: 악보 ID, p: 쪽, 0부터)
+export type SheetRef = { c: string; p: number }
