@@ -201,6 +201,10 @@ button.row.pick.on { border-color: var(--pen); }
 .viewer-title { flex: 1; min-width: 0; font-size: 18px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .viewer-chart { width: auto; align-self: flex-start; height: 44px; font-size: 14px; }
 .viewer-note { padding: 8px 0; }
+/* 위아래 막대는 높이를 접었다 펴서, 악보도 함께 부드럽게 커지고 작아지게 합니다. */
+.fold { flex: none; display: grid; grid-template-rows: 1fr; }
+.fold > div { min-height: 0; overflow: hidden; }
+.fold.shut { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
 /* 연주 중에는 옆으로 밀어 볼 수 없으므로 송폼은 줄을 바꿔 모두 보여 줍니다. */
 .viewer-top .formchips { flex: none; gap: 4px; max-height: 24dvh; overflow-y: auto; scrollbar-width: none; }
 .viewer-top .numbered { gap: 2px; }
@@ -226,6 +230,7 @@ button.row.pick.on { border-color: var(--pen); }
 
 @media (prefers-reduced-motion: no-preference) {
   .btn, .pill { transition: background-color 0.12s, border-color 0.12s; }
+  .fold { transition: grid-template-rows 0.22s ease-out, opacity 0.22s ease-out, visibility 0.22s; }
 }
 
 .title-row .text-link { flex: none; white-space: nowrap; }

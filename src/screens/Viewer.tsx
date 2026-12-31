@@ -199,42 +199,44 @@ export default function Viewer({ setlistId, songId, startId }: { setlistId?: str
 
   return (
     <div className="viewer">
-      {bars && (
-        <header className="viewer-top">
-          <div className="viewer-head">
-            {close}
-            <h1 className="viewer-title">{entry.title}</h1>
-            <span className="keybox hi" aria-label={`연주 키 ${entry.key}`}>
-              {entry.key}
-            </span>
-          </div>
-          {entry.form.length > 0 && <FormChips form={entry.form} />}
-          {memos.length > 0 && <p className="viewer-memo">{memos.join(' · ')}</p>}
-          {entry.charts.length > 1 && (
-            <select
-              className="viewer-chart"
-              aria-label="볼 악보"
-              value={chart?.id}
-              onChange={(e) => {
-                setPicked((p) => ({ ...p, [entry.id]: e.target.value }))
-                setPlace({ id: entry.id, page: 0 })
-              }}
-            >
-              {entry.charts.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {chartLabel(c)}
-                </option>
-              ))}
-            </select>
-          )}
-          {chart && startKey(chart.key) !== startKey(entry.key) && (
-            <p className="viewer-warn">
-              {entry.key}키 악보가 없어 {chart.key}키 악보를 보여 드려요
-            </p>
-          )}
-          {error && <Notice>{error}</Notice>}
-        </header>
-      )}
+      <div className={bars ? 'fold' : 'fold shut'}>
+        <div>
+            <header className="viewer-top">
+              <div className="viewer-head">
+                {close}
+                <h1 className="viewer-title">{entry.title}</h1>
+                <span className="keybox hi" aria-label={`연주 키 ${entry.key}`}>
+                  {entry.key}
+                </span>
+              </div>
+              {entry.form.length > 0 && <FormChips form={entry.form} />}
+              {memos.length > 0 && <p className="viewer-memo">{memos.join(' / ')}</p>}
+              {entry.charts.length > 1 && (
+                <select
+                  className="viewer-chart"
+                  aria-label="볼 악보"
+                  value={chart?.id}
+                  onChange={(e) => {
+                    setPicked((p) => ({ ...p, [entry.id]: e.target.value }))
+                    setPlace({ id: entry.id, page: 0 })
+                  }}
+                >
+                  {entry.charts.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {chartLabel(c)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {chart && startKey(chart.key) !== startKey(entry.key) && (
+                <p className="viewer-warn">
+                  {entry.key}키 악보가 없어 {chart.key}키 악보를 보여 드려요
+                </p>
+              )}
+              {error && <Notice>{error}</Notice>}
+            </header>
+        </div>
+      </div>
 
       <SheetStage
         current={slideAt(entry, page)}
@@ -247,30 +249,32 @@ export default function Viewer({ setlistId, songId, startId }: { setlistId?: str
         onTap={() => setBars((v) => !v)}
       />
 
-      {bars && (
-        <footer className="viewer-foot">
-          {entries.length > 1 ? (
-            <button type="button" className="viewer-song" disabled={index === 0} onClick={() => goSong(-1)}>
-              <Icon name="back" size={20} />
-              이전 곡
-            </button>
-          ) : (
-            <span />
-          )}
-          <p className="viewer-count" role="status">
-            <strong>{!chart || count === undefined ? '' : `${page + 1} / ${count}쪽`}</strong>
-            {entries.length > 1 && <span>{`${entries.length}곡 중 ${index + 1}번째`}</span>}
-          </p>
-          {entries.length > 1 ? (
-            <button type="button" className="viewer-song" disabled={index === entries.length - 1} onClick={() => goSong(1)}>
-              다음 곡
-              <Icon name="next" size={20} />
-            </button>
-          ) : (
-            <span />
-          )}
-        </footer>
-      )}
+      <div className={bars ? 'fold' : 'fold shut'}>
+        <div>
+            <footer className="viewer-foot">
+              {entries.length > 1 ? (
+                <button type="button" className="viewer-song" disabled={index === 0} onClick={() => goSong(-1)}>
+                  <Icon name="back" size={20} />
+                  이전 곡
+                </button>
+              ) : (
+                <span />
+              )}
+              <p className="viewer-count" role="status">
+                <strong>{!chart || count === undefined ? '' : `${page + 1} / ${count}쪽`}</strong>
+                {entries.length > 1 && <span>{`${entries.length}곡 중 ${index + 1}번째`}</span>}
+              </p>
+              {entries.length > 1 ? (
+                <button type="button" className="viewer-song" disabled={index === entries.length - 1} onClick={() => goSong(1)}>
+                  다음 곡
+                  <Icon name="next" size={20} />
+                </button>
+              ) : (
+                <span />
+              )}
+            </footer>
+        </div>
+      </div>
     </div>
   )
 }
