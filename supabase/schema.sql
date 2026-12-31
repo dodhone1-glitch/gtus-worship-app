@@ -120,6 +120,12 @@ grant execute on function public.create_team(text, text, text[]) to authenticate
 grant execute on function public.join_team(text, text, text[]) to authenticated;
 grant execute on function public.team_name_for_invite(text) to anon, authenticated;
 
+-- 권한 확인 함수는 로그인한 사용자만 부를 수 있게 제한
+revoke execute on function public.is_team_member(uuid) from public, anon;
+revoke execute on function public.is_team_leader(uuid) from public, anon;
+grant execute on function public.is_team_member(uuid) to authenticated;
+grant execute on function public.is_team_leader(uuid) to authenticated;
+
 -- ───────── 행 단위 권한 규칙 ─────────
 -- 읽기: 같은 팀원만. 곡과 악보 고치기: 인도자만. 내 이름과 파트: 본인만.
 
@@ -146,6 +152,14 @@ create policy "본인은 팀에서 나간다" on public.team_members
 revoke insert, update on public.team_members from authenticated, anon;
 grant update (name, parts) on public.team_members to authenticated;
 revoke insert on public.teams from authenticated, anon;
+
+-- 새 프로젝트는 테이블 권한을 자동으로 주지 않으므로 필요한 만큼만 직접 줍니다.
+-- 실제로 어떤 행을 다룰 수 있는지는 행 단위 권한 규칙이 다시 거릅니다.
+grant usage on schema public to anon, authenticated;
+grant select, update on public.teams to authenticated;
+grant select, delete on public.team_members to authenticated;
+grant select, insert, update, delete on public.songs to authenticated;
+grant select, insert, delete on public.charts to authenticated;
 
 create policy "팀원은 곡을 본다" on public.songs
   for select to authenticated using (public.is_team_member(team_id));
