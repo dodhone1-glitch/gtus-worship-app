@@ -181,6 +181,9 @@ button.row.pick.on { border-color: var(--pen); }
 .notice.error { background: #fbe9e7; color: #8f1d14; }
 .notice.info { background: #e4e9fb; color: var(--pen-dark); }
 
+/* 새 버전 안내 */
+.update { position: sticky; top: 0; z-index: 5; width: 100%; max-width: 480px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 20px; padding-top: calc(8px + env(safe-area-inset-top)); background: #e4e9fb; color: var(--pen-dark); font-size: 14px; font-weight: 600; }
+
 /* 아래 탭 */
 .tabbar { position: sticky; bottom: 0; display: flex; padding: 6px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--card); }
 .tab { flex: 1; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--sub); font-size: 12px; font-weight: 500; }
