@@ -8,6 +8,9 @@ const NONE: Zoom = { s: 1, x: 0, y: 0 }
 const MAX_ZOOM = 4
 const SLIDE_MS = 180
 
+// 필기 모드에서 한 손가락(펜)이 움직인 자리. 좌표는 쪽 너비를 1로 둔 비율입니다.
+export type Draw = { start: (at: Point) => void; move: (at: Point) => void; end: () => void; cancel: () => void }
+
 // 악보를 넘기고 확대하는 영역. 옆으로 밀면 넘기고, 두 손가락으로 벌리거나 두 번 누르면 확대합니다.
 export default function SheetStage({
   prev,
@@ -15,12 +18,14 @@ export default function SheetStage({
   next,
   onTurn,
   onTap,
+  draw,
 }: {
   prev: Slide | null
   current: Slide
   next: Slide | null
   onTurn: (step: 1 | -1) => void
   onTap: () => void
+  draw?: Draw
 }) {
   const stage = useRef<HTMLDivElement>(null)
   // 화면이 다시 그려지기 전에 손을 떼도 최신 값을 읽도록 ref에도 함께 둡니다.
@@ -35,6 +40,21 @@ export default function SheetStage({
   const gesture = useRef({ start: { x: 0, y: 0 }, at: 0, zoom: NONE, span: 0, mid: { x: 0, y: 0 }, moved: false })
   const tap = useRef({ timer: 0, at: 0 })
   const turning = useRef(0)
+  // 지금 그리고 있는 손가락. 두 손가락이 되면 그리기를 취소하고 확대로 넘어갑니다.
+  const pen = useRef<{ id: number; type: string } | null>(null)
+  // 애플 펜슬을 한 번이라도 쓰면, 손가락은 확대와 옮기기에만 씁니다.
+  const stylus = useRef(false)
+
+  // 화면 좌표를 쪽 위의 비율 좌표로 바꿉니다.
+  function onSheet(e: PointerEvent): (Point & { inside: boolean }) | null {
+    const box = stage.current?.querySelector('.slide.now .sheet:not([hidden])')?.getBoundingClientRect()
+    if (!box) return null
+    const x = (e.clientX - box.left) / box.width
+    const y = (e.clientY - box.top) / box.width
+    const bottom = box.height / box.width
+    const inside = x >= 0 && x <= 1 && y >= 0 && y <= bottom
+    return { x: Math.min(1, Math.max(0, x)), y: Math.min(bottom, Math.max(0, y)), inside }
+  }
 
   // 다른 쪽으로 바뀌면 확대를 풉니다.
   useEffect(() => setZoom(NONE), [current.id])
@@ -65,7 +85,7 @@ export default function SheetStage({
   // 키보드와 블루투스 페이지 넘김 페달
   const keys = useRef((_: KeyboardEvent) => {})
   keys.current = (e) => {
-    if (e.target instanceof HTMLSelectElement) return
+    if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return
     if (e.key === 'ArrowRight' || e.key === 'PageDown') turn(1)
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') turn(-1)
     else if (e.key === 'Enter' && e.target === stage.current) onTap()
@@ -109,7 +129,17 @@ export default function SheetStage({
   }
 
   function down(e: PointerEvent) {
-    if ((e.target as HTMLElement).closest('button') || turning.current || points.current.size >= 2) return
+    if ((e.target as HTMLElement).closest('button') || turning.current) return
+    // 펜으로 쓰는 동안 닿은 손바닥은 무시합니다.
+    if (pen.current?.type === 'pen' && e.pointerType === 'touch') return
+    // 손바닥이 먼저 닿은 뒤 펜이 오면, 손바닥이 만든 것은 버리고 펜만 받습니다.
+    if (draw && e.pointerType === 'pen') {
+      stylus.current = true
+      if (pen.current) draw.cancel()
+      pen.current = null
+      points.current.clear()
+    }
+    if (points.current.size >= 2) return
     e.currentTarget.setPointerCapture(e.pointerId)
     if (points.current.size === 0) {
       gesture.current.moved = false
@@ -117,6 +147,15 @@ export default function SheetStage({
     }
     points.current.set(e.pointerId, at(e))
     rebase()
+    if (!draw) return
+    const spot = onSheet(e)
+    if (points.current.size === 1 && spot?.inside && !(stylus.current && e.pointerType === 'touch')) {
+      pen.current = { id: e.pointerId, type: e.pointerType }
+      draw.start(spot)
+    } else if (pen.current) {
+      pen.current = null
+      draw.cancel()
+    }
   }
 
   function move(e: PointerEvent) {
@@ -133,6 +172,15 @@ export default function SheetStage({
     }
     const dx = a.x - g.start.x
     const dy = a.y - g.start.y
+    if (draw) {
+      if (pen.current?.id === e.pointerId) {
+        const spot = onSheet(e)
+        if (spot) draw.move(spot)
+      } else if (stylus.current && g.zoom.s > 1) {
+        setZoom(clamp({ s: g.zoom.s, x: g.zoom.x + dx, y: g.zoom.y + dy }))
+      }
+      return
+    }
     if (Math.hypot(dx, dy) > 10) g.moved = true
     if (!g.moved) return
     if (g.zoom.s > 1) setZoom(clamp({ s: g.zoom.s, x: g.zoom.x + dx, y: g.zoom.y + dy }))
@@ -142,10 +190,16 @@ export default function SheetStage({
 
   function up(e: PointerEvent, cancelled = false) {
     if (!points.current.delete(e.pointerId)) return
+    if (pen.current?.id === e.pointerId) {
+      pen.current = null
+      if (cancelled) draw?.cancel()
+      else draw?.end()
+    }
     if (points.current.size > 0) return rebase()
     const g = gesture.current
     // 살짝 스친 두 손가락 때문에 넘기기가 막히지 않게, 거의 1배면 원래대로 돌립니다.
     if (zoomRef.current.s > 1 && zoomRef.current.s < 1.15) setZoom(NONE)
+    if (draw) return
     if (g.moved) {
       const drag = dragRef.current
       if (zoomRef.current.s > 1 || drag === 0) return
@@ -185,6 +239,8 @@ export default function SheetStage({
       className="stage"
       tabIndex={0}
       aria-label="악보. 좌우 화살표로 넘기고, 엔터로 위아래 막대를 켜고 끕니다"
+      // 필기 중에는 뒤따라오는 가짜 마우스 누름을 막아, 방금 연 글자 입력창이 닫히지 않게 합니다.
+      onTouchEnd={(e) => draw && e.preventDefault()}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={(e) => up(e)}

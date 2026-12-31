@@ -398,3 +398,31 @@ begin
   return new_id;
 end;
 $$;
+
+-- ───────── 4단계: 내 필기 ─────────
+-- 필기는 악보(charts)에 붙고 본인만 봅니다. 획 하나(또는 글자 하나)가 한 줄입니다.
+-- 좌표는 쪽 너비를 1로 둔 비율입니다. 악보를 지우면 필기도 함께 지워집니다.
+alter table public.charts add constraint charts_id_team_key unique (id, team_id);
+
+create table public.annotations (
+  id uuid primary key default gen_random_uuid(),
+  chart_id uuid not null,
+  team_id uuid not null references public.teams (id) on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  page integer not null check (page >= 0 and page < 500),
+  data jsonb not null check (jsonb_typeof(data) = 'object' and octet_length(data::text) <= 40000),
+  created_at timestamptz not null default now(),
+  foreign key (chart_id, team_id) references public.charts (id, team_id) on delete cascade
+);
+create index annotations_chart_idx on public.annotations (chart_id, user_id);
+
+alter table public.annotations enable row level security;
+revoke all on public.annotations from anon, authenticated;
+grant select, insert, delete on public.annotations to authenticated;
+
+create policy "본인 필기를 본다" on public.annotations
+  for select to authenticated using (user_id = auth.uid() and public.is_team_member(team_id));
+create policy "본인 필기를 남긴다" on public.annotations
+  for insert to authenticated with check (user_id = auth.uid() and public.is_team_member(team_id));
+create policy "본인 필기를 지운다" on public.annotations
+  for delete to authenticated using (user_id = auth.uid() and public.is_team_member(team_id));

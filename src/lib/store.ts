@@ -65,3 +65,26 @@ export async function write(name: Name, key: string, value: unknown): Promise<bo
     return false
   }
 }
+
+// 읽고 고쳐 쓰는 일을 한 번에 해서, 다른 탭이 그사이 쓴 것을 덮지 않습니다. 실패하면 undefined.
+export async function update<T>(name: Name, key: string, change: (value: T | undefined) => T): Promise<T | undefined> {
+  try {
+    return await use(
+      (db) =>
+        new Promise<T>((resolve, reject) => {
+          const tx = db.transaction(name, 'readwrite')
+          const store = tx.objectStore(name)
+          let next: T
+          const req = store.get(key)
+          req.onsuccess = () => {
+            next = change(req.result as T | undefined)
+            store.put(next, key)
+          }
+          tx.oncomplete = () => resolve(next)
+          tx.onerror = tx.onabort = () => reject(tx.error)
+        }),
+    )
+  } catch {
+    return undefined
+  }
+}

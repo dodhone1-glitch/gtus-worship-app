@@ -63,7 +63,7 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
 
   // 이번 콘티와 다가오는 콘티의 악보는 인터넷 없이 열 수 있게 미리 저장합니다.
   const keep = loaded?.setlist && (!setlistId || loaded.setlist.service_date >= today())
-  const saving = useSaveSetlist(me.teamId, keep ? loaded.items : null)
+  const saving = useSaveSetlist(me.teamId, me.userId, keep ? loaded.items : null)
 
   async function run(work: () => Promise<void>) {
     if (busy) return

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { chartFile } from '../lib/files'
 import { pdfDoc } from '../lib/pdf'
 import type { Chart } from '../lib/types'
@@ -12,11 +12,13 @@ export default function SheetPage({
   index,
   alt,
   onPages,
+  overlay,
 }: {
   chart: Chart
   index: number
   alt: string
   onPages: (chartId: string, pages: number) => void
+  overlay: (ratio: number) => ReactNode
 }) {
   const [url, setUrl] = useState('')
   const [ratio, setRatio] = useState(0)
@@ -93,21 +95,19 @@ export default function SheetPage({
       ) : (
         !ratio && <p className="sheet-state">악보를 불러오는 중이에요</p>
       )}
-      {pdfPath && (
-        <canvas ref={canvas} className="sheet" style={style} role="img" aria-label={alt} hidden={failed || !ratio} />
-      )}
-      {!failed && url && (
-        <img
-          className="sheet"
-          style={style}
-          src={url}
-          alt={alt}
-          hidden={!ratio}
-          draggable={false}
-          onLoad={(e) => setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)}
-          onError={() => setFailed(true)}
-        />
-      )}
+      <div className="sheet" style={style} hidden={failed || !ratio}>
+        {pdfPath && <canvas ref={canvas} role="img" aria-label={alt} />}
+        {url && (
+          <img
+            src={url}
+            alt={alt}
+            draggable={false}
+            onLoad={(e) => setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)}
+            onError={() => setFailed(true)}
+          />
+        )}
+        {ratio > 0 && overlay(ratio)}
+      </div>
     </>
   )
 }

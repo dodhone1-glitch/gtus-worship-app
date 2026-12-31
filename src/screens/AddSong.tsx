@@ -251,6 +251,7 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
             }
           />
         )}
+        {confirm && <Notice kind="info">이 악보에 팀원들이 적은 필기도 함께 지워져요.</Notice>}
         {chartError && <Notice>{chartError}</Notice>}
         <ChartPicker drafts={drafts} defaultKey={originalKey} onChange={setDrafts} onError={setError} />
         <p className="hint">

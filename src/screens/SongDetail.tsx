@@ -121,6 +121,7 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
         {song.tags.length > 0 && <p className="muted">{song.tags.join(', ')}</p>}
       </div>
 
+      {confirm === 'song' && charts.length > 0 && <Notice kind="info">악보에 팀원들이 적은 필기도 함께 지워져요.</Notice>}
       {flash && <Notice>{flash}</Notice>}
       {error && <Notice>{error}</Notice>}
 
