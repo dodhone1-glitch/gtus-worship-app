@@ -18,6 +18,7 @@ export default function SetlistItemScreen({
 }) {
   const [item, setItem] = useState<SetlistItem | null>(null)
   const [error, setError] = useState('')
+  const [saveError, setSaveError] = useState('')
   // 인도자가 고치기 시작한 값. null이면 서버 값을 그대로 보여 줍니다.
   const [key, setKey] = useState<string | null>(null)
   const [memo, setMemo] = useState<string | null>(null)
@@ -43,6 +44,7 @@ export default function SetlistItemScreen({
     e.preventDefault()
     if (!item || busy) return
     setBusy(true)
+    setSaveError('')
     const before = start ?? item
     try {
       mustChange(
@@ -56,7 +58,7 @@ export default function SetlistItemScreen({
       )
       go(`/setlist/${setlistId}`)
     } catch (err) {
-      setError(errorText(err))
+      setSaveError(errorText(err))
       setKey(null)
       setMemo(null)
       setStart(null)
@@ -79,6 +81,7 @@ export default function SetlistItemScreen({
         </a>
       </div>
       {error && <Notice>{error}</Notice>}
+      {saveError && <Notice>{saveError}</Notice>}
       {!item && !error && <p className="muted">곡을 불러오는 중이에요</p>}
       {item && (
         <>

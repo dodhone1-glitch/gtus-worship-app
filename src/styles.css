@@ -41,6 +41,8 @@ button { cursor: pointer; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .bottom-actions { margin-top: auto; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 
+fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+
 /* 버튼 */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 16px; border: 1.5px solid var(--pen); border-radius: 12px; background: var(--pen); color: #fff; font-size: 15px; font-weight: 600; }
 .btn:hover { background: var(--pen-dark); border-color: var(--pen-dark); }

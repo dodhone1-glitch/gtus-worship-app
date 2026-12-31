@@ -23,6 +23,8 @@ function describeChange(before: Loaded, after: Loaded): string {
 export default function SetlistScreen({ me, setlistId }: { me: Membership; setlistId?: string }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [error, setError] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [removing, setRemoving] = useState('')
   const [changed, setChanged] = useState('')
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -61,14 +63,13 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
   async function run(work: () => Promise<void>) {
     if (busy) return
     setBusy(true)
-    let failed = ''
+    setActionError('')
     try {
       await work()
     } catch (e) {
-      failed = errorText(e)
+      setActionError(errorText(e))
     }
     await load()
-    if (failed) setError(failed)
     setBusy(false)
   }
 
@@ -97,7 +98,7 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
       }
     } catch (e) {
       // 공유 창을 그냥 닫은 경우는 오류가 아닙니다.
-      if (!(e instanceof DOMException && e.name === 'AbortError')) setError('콘티를 공유하지 못했어요.')
+      if (!(e instanceof DOMException && e.name === 'AbortError')) setActionError('콘티를 공유하지 못했어요.')
     }
   }
 
@@ -117,6 +118,7 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
 
       {changed && <Notice kind="info">{changed}</Notice>}
       {error && <Notice>{error}</Notice>}
+      {actionError && <Notice>{actionError}</Notice>}
       {!loaded && !error && <p className="muted">콘티를 불러오는 중이에요</p>}
 
       {loaded && !setlist && (
@@ -175,12 +177,13 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
                         className="text-link danger"
                         disabled={busy}
                         onClick={() =>
+                          removing !== item.id ? setRemoving(item.id) :
                           void run(async () =>
                             mustChange(await db().from('setlist_items').delete().eq('id', item.id).select('id')),
                           )
                         }
                       >
-                        콘티에서 빼기
+                        {removing === item.id ? '정말 빼기' : '콘티에서 빼기'}
                       </button>
                     </div>
                   )}
@@ -196,7 +199,10 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
               </a>
               <div className="btn-row">
                 {loaded.items.length > 0 && (
-                  <button type="button" className="btn ghost" aria-pressed={editing} onClick={() => setEditing((v) => !v)}>
+                  <button type="button" className="btn ghost" aria-pressed={editing} onClick={() => {
+                    setRemoving('')
+                    setEditing((v) => !v)
+                  }}>
                     {editing ? '순서 편집 끝' : '순서 편집'}
                   </button>
                 )}

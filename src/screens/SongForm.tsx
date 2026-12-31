@@ -19,6 +19,16 @@ let nextId = 1
 const toDraft = (form: Section[]): Draft => form.map((s) => ({ ...s, id: nextId++ }))
 const toForm = (draft: Draft): Section[] => draft.map(({ t, memo }) => ({ t, memo: memo.trim() }))
 
+// 보관해 둔 송폼. 그사이 서버 값이 바뀌었으면 버립니다.
+function readKept(key: string, server: Section[]): Section[] | null {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(key) ?? 'null') as { server: string; form: Section[] } | null
+    return kept && kept.server === JSON.stringify(server) ? kept.form : null
+  } catch {
+    return null
+  }
+}
+
 // 기본 송폼(곡 화면에서 열기)과 콘티 하나에서만 쓰는 송폼(콘티 화면에서 열기)을 고칩니다.
 export default function SongForm({
   me,
@@ -41,6 +51,9 @@ export default function SongForm({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const back = itemId ? `/setlist/${setlistId}/item/${itemId}` : `/songs/${songId}`
+
+  // 고치던 송폼은 이 창에 보관합니다. 휴대폰의 뒤로 가기는 막을 수 없기 때문입니다.
+  const storeKey = useCallback((s: Scope) => `form:${s}:${itemId ?? songId}`, [itemId, songId])
 
   const load = useCallback(
     async (next: Scope) => {
@@ -70,16 +83,29 @@ export default function SongForm({
       const loaded = { title: song.title, key: key || song.original_key, base: song.default_form as Section[], own }
       setSongKeyId(id)
       setSource(loaded)
-      setDraft(toDraft(next === 'set' ? (loaded.own ?? loaded.base) : loaded.base))
+      const server = next === 'set' ? (loaded.own ?? loaded.base) : loaded.base
+      const kept = readKept(storeKey(next), server)
+      setDraft(toDraft(kept ?? server))
       setSel(null)
-      setDirty(false)
+      setDirty(kept !== null)
     },
-    [songId, itemId],
+    [songId, itemId, storeKey],
   )
 
   useEffect(() => {
     load(itemId ? 'set' : 'base').catch((e) => setError(errorText(e)))
   }, [load, itemId])
+
+  useEffect(() => {
+    if (!source || !dirty) return
+    const server = scope === 'set' ? (source.own ?? source.base) : source.base
+    sessionStorage.setItem(storeKey(scope), JSON.stringify({ server: JSON.stringify(server), form: toForm(draft) }))
+  }, [draft, dirty, scope, source, storeKey])
+
+  function discard() {
+    sessionStorage.removeItem(storeKey(scope))
+    go(back)
+  }
 
   // 저장하지 않은 채 창을 닫거나 새로 고치면 물어봅니다.
   useEffect(() => {
@@ -122,12 +148,10 @@ export default function SongForm({
         })
         if (saveError) throw saveError
       } else {
-        let query = sb.from('setlist_items').update({ form: value }).eq('id', itemId!)
-        query = source.own === null ? query.is('form', null) : query.eq('form', JSON.stringify(source.own))
-        const { data, error: updateError } = await query.select('id')
-        if (updateError) throw updateError
-        if (!data || data.length === 0) throw new Error('form changed')
+        const { error: saveError } = await sb.rpc('save_item_form', { item: itemId!, expected: source.own, value })
+        if (saveError) throw saveError
       }
+      sessionStorage.removeItem(storeKey(scope))
       setDirty(false)
       go(back)
     } catch (e) {
@@ -168,7 +192,7 @@ export default function SongForm({
           <Icon name="back" size={24} />
         </button>
         {leaving ? (
-          <button type="button" className="text-link danger" onClick={() => go(back)}>
+          <button type="button" className="text-link danger" onClick={discard}>
             저장하지 않고 나가기
           </button>
         ) : (

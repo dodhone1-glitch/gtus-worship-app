@@ -12,7 +12,10 @@ export default function Setlists({ me }: { me: Membership }) {
 
   const load = useCallback(() => {
     listSetlists(me.teamId)
-      .then(setList)
+      .then((rows) => {
+        setList(rows)
+        setError('')
+      })
       .catch((e) => setError(errorText(e)))
   }, [me.teamId])
   useEffect(load, [load])

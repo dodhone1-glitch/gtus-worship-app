@@ -22,6 +22,8 @@ export default function SetlistForm({ me, setlistId }: { me: Membership; setlist
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [error, setError] = useState('')
+  // 수정 화면은 기존 값을 읽기 전에 저장하면 기본값으로 덮이므로 막습니다.
+  const [ready, setReady] = useState(!setlistId)
 
   useEffect(() => {
     listSetlists(me.teamId)
@@ -32,6 +34,9 @@ export default function SetlistForm({ me, setlistId }: { me: Membership; setlist
           setDate(mine.service_date)
           setTitle(mine.title)
           setNote(mine.note)
+          setReady(true)
+        } else if (setlistId) {
+          setError('콘티를 찾지 못했어요. 지워졌을 수 있어요.')
         }
       })
       .catch((e) => setError(errorText(e)))
@@ -125,6 +130,7 @@ export default function SetlistForm({ me, setlistId }: { me: Membership; setlist
       </div>
       <h1>{setlistId ? '콘티 수정' : '새 콘티'}</h1>
 
+      <fieldset className="plain" disabled={!ready}>
       <div className="field">
         <label htmlFor="date">날짜</label>
         <input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -157,8 +163,10 @@ export default function SetlistForm({ me, setlistId }: { me: Membership; setlist
         </div>
       )}
 
+      </fieldset>
+
       {error && <Notice>{error}</Notice>}
-      <button className="btn big" type="submit" disabled={busy}>
+      <button className="btn big" type="submit" disabled={busy || !ready}>
         {busy ? '저장하는 중이에요' : setlistId ? '콘티 저장' : '콘티 만들기'}
       </button>
     </form>

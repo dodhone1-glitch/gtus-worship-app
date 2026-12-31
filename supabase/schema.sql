@@ -359,3 +359,16 @@ grant execute on function public.save_default_form(uuid, jsonb, jsonb, uuid) to 
 
 -- 실시간 반영
 alter publication supabase_realtime add table public.setlists, public.setlist_items, public.songs, public.charts;
+
+-- 콘티 하나의 송폼 저장. 화면을 연 뒤 바뀌었으면 거절합니다.
+create function public.save_item_form(item uuid, expected jsonb, value jsonb) returns void
+language plpgsql security invoker set search_path = public as $$
+begin
+  update setlist_items set form = value where id = item and form is not distinct from expected;
+  if not found then
+    raise exception 'form changed';
+  end if;
+end;
+$$;
+revoke execute on function public.save_item_form(uuid, jsonb, jsonb) from public, anon;
+grant execute on function public.save_item_form(uuid, jsonb, jsonb) to authenticated;

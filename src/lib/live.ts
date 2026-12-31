@@ -16,7 +16,7 @@ export function useLive(reload: () => void): void {
       timer = window.setTimeout(() => latest.current(), 250)
     }
     const sb = db()
-    let channel = sb.channel(`live-${crypto.randomUUID()}`)
+    let channel = sb.channel(`live-${crypto.randomUUID()}`, { config: { postgres_changes_options: { wait: true } } })
     for (const table of TABLES) {
       channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, soon)
     }
