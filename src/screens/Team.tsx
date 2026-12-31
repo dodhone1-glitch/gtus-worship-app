@@ -1,0 +1,158 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { db, errorText } from '../lib/supabase'
+import { PARTS, type Membership, type Role } from '../lib/types'
+import { Icon, Notice, PillGroup, toggleIn } from '../components/ui'
+
+type Member = { user_id: string; name: string; parts: string[]; role: Role }
+
+export default function Team({ me, onChanged }: { me: Membership; onChanged: () => Promise<void> }) {
+  const [members, setMembers] = useState<Member[] | null>(null)
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(me.myName)
+  const [parts, setParts] = useState<string[]>(me.parts)
+  const [saving, setSaving] = useState(false)
+
+  const inviteUrl = `${window.location.origin}${window.location.pathname}#/join/${me.inviteCode}`
+
+  async function loadMembers() {
+    const { data, error: queryError } = await db()
+      .from('team_members')
+      .select('user_id, name, parts, role')
+      .eq('team_id', me.teamId)
+      .order('joined_at')
+    if (queryError) throw queryError
+    setMembers(data as Member[])
+  }
+
+  useEffect(() => {
+    loadMembers().catch((e) => setError(errorText(e)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me.teamId])
+
+  async function share() {
+    const text = `${me.teamName}에 초대합니다. 링크를 눌러 이름과 파트만 정하면 들어올 수 있어요.`
+    if (navigator.share) {
+      // 휴대폰에서는 공유 창이 떠서 카카오톡을 고를 수 있습니다.
+      await navigator.share({ title: me.teamName, text, url: inviteUrl }).catch(() => undefined)
+    } else {
+      await copy()
+    }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(inviteUrl)
+      setCopied(true)
+    } catch {
+      setError('링크를 복사하지 못했어요. 아래 주소를 길게 눌러 복사해 주세요.')
+    }
+  }
+
+  async function saveMe(e: FormEvent) {
+    e.preventDefault()
+    if (!name.trim()) {
+      setError('이름을 적어 주세요.')
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      const { error: updateError } = await db()
+        .from('team_members')
+        .update({ name: name.trim(), parts })
+        .eq('team_id', me.teamId)
+        .eq('user_id', me.userId)
+      if (updateError) throw updateError
+      await onChanged()
+      await loadMembers()
+      setEditing(false)
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <main className="screen">
+      <header className="title-row">
+        <div className="stack-xs">
+          <h1>{me.teamName}</h1>
+          {members && <p className="muted">팀원 {members.length}명</p>}
+        </div>
+        <button
+          type="button"
+          className="icon-btn card"
+          aria-label="내 이름과 파트 수정"
+          aria-expanded={editing}
+          onClick={() => setEditing((v) => !v)}
+        >
+          <Icon name="pencil" />
+        </button>
+      </header>
+
+      {error && <Notice>{error}</Notice>}
+
+      {editing && (
+        <form className="card-box" onSubmit={saveMe}>
+          <h2>내 정보</h2>
+          <div className="field">
+            <label htmlFor="edit-name">이름</label>
+            <input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} />
+          </div>
+          <div className="field">
+            <span id="edit-parts" className="label">
+              파트
+            </span>
+            <PillGroup
+              options={PARTS}
+              selected={parts}
+              onToggle={(p) => setParts((cur) => toggleIn(cur, p))}
+              labelId="edit-parts"
+            />
+          </div>
+          <button className="btn" type="submit" disabled={saving}>
+            {saving ? '저장하는 중이에요' : '내 정보 저장'}
+          </button>
+        </form>
+      )}
+
+      <section className="card-box">
+        <h2>팀원 초대</h2>
+        <p className="muted">링크를 받은 사람은 이름과 파트만 정하면 바로 들어올 수 있어요.</p>
+        <div className="btn-row">
+          <button type="button" className="btn grow" onClick={share}>
+            초대 링크 보내기
+          </button>
+          <button type="button" className="btn ghost" onClick={copy}>
+            {copied ? '복사했어요' : '링크 복사'}
+          </button>
+        </div>
+        <p className="invite-url">{inviteUrl}</p>
+      </section>
+
+      <section className="stack-sm">
+        <h2>팀원</h2>
+        {members === null && !error && <p className="muted">팀원을 불러오는 중이에요</p>}
+        <ul className="members">
+          {members?.map((m) => (
+            <li key={m.user_id}>
+              <span className="avatar" aria-hidden="true">
+                {m.name.charAt(0)}
+              </span>
+              <span className="row-main">
+                <span className="row-title">{m.name}</span>
+                <span className="row-sub">{m.parts.length > 0 ? m.parts.join(', ') : '파트 미정'}</span>
+              </span>
+              {m.role === 'leader' && <span className="badge ink">인도자</span>}
+              {m.user_id === me.userId && <span className="badge hi">나</span>}
+            </li>
+          ))}
+        </ul>
+        <p className="hint">곡 정보와 악보는 인도자만 고칠 수 있어요.</p>
+      </section>
+    </main>
+  )
+}
