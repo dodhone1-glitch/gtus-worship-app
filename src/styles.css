@@ -133,7 +133,6 @@ button.row.pick.on { border-color: var(--pen); }
 .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .row-title { font-size: 16px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .row-sub { font-size: 13px; font-weight: 400; color: var(--sub); }
-.row-warn { color: #8f1d14; font-size: 13px; font-weight: 600; }
 .row-side { flex: none; font-size: 12px; color: var(--sub); }
 .keybox { min-width: 40px; height: 40px; padding: 0 4px; white-space: nowrap; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--paper); font-size: 18px; font-weight: 700; }
 .keybox.hi { background: var(--hi); color: var(--ink); }
@@ -222,7 +221,6 @@ h3.label { margin: 4px 0 0; }
 .viewer-top .numbered { gap: 2px; }
 .viewer-top .formchip { min-width: 36px; height: 32px; padding: 0 4px; font-size: 14px; }
 .viewer-memo { font-size: 14px; line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.viewer-warn { color: #8f1d14; font-size: 13px; font-weight: 600; }
 
 .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .stage:focus-visible { outline-color: var(--hi); outline-offset: -3px; }

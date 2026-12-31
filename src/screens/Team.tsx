@@ -186,7 +186,7 @@ export default function Team({ me, onChanged }: { me: Membership; onChanged: () 
         <p className="hint">곡과 악보는 누구나, 콘티는 파트가 ‘인도’인 팀원이 고칠 수 있어요.</p>
       </section>
 
-      <HomeAppCard role={me.role} />
+      <HomeAppCard role={me.role} code={me.inviteCode} />
     </main>
   )
 }

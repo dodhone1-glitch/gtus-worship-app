@@ -3,7 +3,7 @@ import { db, errorText } from '../lib/supabase'
 import { go } from '../lib/route'
 import { useLive } from '../lib/live'
 import { useSaveSetlist } from '../lib/save'
-import { currentSetlist, dateLabel, listItems, listSetlists, missingChart, mustChange, today, type Setlist, type SetlistItem } from '../lib/setlists'
+import { currentSetlist, dateLabel, listItems, listSetlists, mustChange, today, type Setlist, type SetlistItem } from '../lib/setlists'
 import { canEditSetlist, type Membership } from '../lib/types'
 import { FormChips, Icon, Notice } from '../components/ui'
 
@@ -171,7 +171,6 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
                       <span className="row-title">{item.songs.title}</span>
                       {form.length > 0 && <FormChips form={form} size="sm" />}
                       {item.memo && <span className="row-sub">{item.memo}</span>}
-                      {missingChart(item) && <span className="row-warn">{item.key}키 악보 없음</span>}
                     </span>
                     <span className="setitem-side">
                       <span className="setitem-key">{item.key}</span>

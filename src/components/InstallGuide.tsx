@@ -68,7 +68,7 @@ export function IosHomeGuide({ code }: { code: string }) {
 }
 
 // 이미 참여한 사람이 브라우저로 쓰고 있을 때, 팀 화면에 보여 줍니다.
-export function HomeAppCard({ role }: { role: Role }) {
+export function HomeAppCard({ role, code }: { role: Role; code: string }) {
   if (isHomeApp()) return null
   if (isAndroid()) {
     return (
@@ -96,12 +96,26 @@ export function HomeAppCard({ role }: { role: Role }) {
   if (!isIOS()) return null
   return (
     <section className="card-box">
-      <h2>홈 화면 앱을 쓰기 전에</h2>
+      <h2>앱 아이콘 만들기</h2>
+      <p className="muted">
+        휴대폰의 앱들이 있는 첫 화면에 아이콘을 만들면, 눌러서 바로 열 수 있어요. Safari에서 그대로 해 주세요.
+      </p>
+      <ol className="steps">
+        <li>공유 버튼 누르기 (안 보이면 주소창 옆 ··· 안에 있어요)</li>
+        <li>‘홈 화면에 추가’ 누르기</li>
+        <li>‘추가’ 누르기</li>
+      </ol>
+      <p className="muted">
+        아이콘으로 처음 열면 다시 참여해야 할 수 있어요. 아래 초대 코드를 복사해 두세요. 여기에서 쓴 내 필기는 옮겨지지
+        않아요.
+      </p>
       <p className="muted">
         {role === 'leader'
-          ? '홈 화면 앱에서는 다시 참여해야 할 수 있고, 리더 권한과 내 필기는 옮겨지지 않아요. 지금 쓰는 곳에서 계속 써 주세요.'
-          : '홈 화면 앱에서는 다시 참여해야 할 수 있고, 여기에서 쓴 내 필기는 옮겨지지 않아요.'}
+          ? '다시 참여했다면, 여기 Safari의 팀 탭에서 새 이름에게 리더를 넘기고 아이콘 앱에서 예전 이름을 내보내 주세요.'
+          : '다시 참여해서 팀원 목록에 내 이름이 두 개가 되면 리더에게 알려 주세요.'}
       </p>
+      <p className="code-big">{code}</p>
+      <CopyButton text={code} label="초대 코드 복사" />
     </section>
   )
 }

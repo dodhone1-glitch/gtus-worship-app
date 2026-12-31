@@ -448,11 +448,6 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
                   ))}
                 </select>
               )}
-              {chart && chosenSheets(entry).length === 0 && startKey(chart.key) !== startKey(entry.key) && (
-                <p className="viewer-warn">
-                  {entry.key}키 악보가 없어 {chart.key}키 악보를 보여 드려요
-                </p>
-              )}
               {error && <Notice>{error}</Notice>}
             </header>
         </div>
