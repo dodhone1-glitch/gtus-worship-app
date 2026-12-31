@@ -73,8 +73,11 @@ export function HomeAppCard({ role }: { role: Role }) {
   if (isAndroid()) {
     return (
       <section className="card-box">
-        <h2>홈 화면에 추가</h2>
-        <p className="muted">Chrome 메뉴에서 ‘홈 화면에 추가’나 ‘앱 설치’를 누르면 앱처럼 열 수 있어요.</p>
+        <h2>앱 아이콘 만들기</h2>
+        <p className="muted">
+          휴대폰의 앱들이 있는 첫 화면에 아이콘을 만들면, 눌러서 바로 열 수 있어요. 지금 쓰는 브라우저의 메뉴에서
+          ‘홈 화면에 추가’를 눌러 주세요.
+        </p>
       </section>
     )
   }
