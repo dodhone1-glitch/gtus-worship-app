@@ -2,15 +2,16 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { db, errorText } from '../lib/supabase'
 import { mustChange } from '../lib/setlists'
 import { go } from '../lib/route'
-import { setFlash, uploadDraft, type Draft } from '../lib/charts'
-import { BASE_TAGS, MAX_VIDEOS, METERS, type Membership, type Song, type Video } from '../lib/types'
+import { deleteChart, loadCharts, setFlash, uploadDraft, type Draft, type SongCharts } from '../lib/charts'
+import { BASE_TAGS, MAX_VIDEOS, METERS, type Chart, type Membership, type Song, type Video } from '../lib/types'
 import { Icon, Notice, PillGroup, toggleIn } from '../components/ui'
 import KeyPicker from '../components/KeyPicker'
 import VideoCard from '../components/VideoCard'
 import { isWebUrl } from '../lib/video'
+import ChartList from '../components/ChartList'
 import ChartPicker from '../components/ChartPicker'
 
-// songId가 있으면 이미 등록한 곡의 정보를 고칩니다. 악보는 곡 화면에서 올립니다.
+// songId가 있으면 이미 등록한 곡의 정보를 고칩니다. 악보 올리기와 지우기도 이 화면에서만 합니다.
 export default function AddSong({ me, songId }: { me: Membership; songId?: string }) {
   const [title, setTitle] = useState('')
   const [originalKey, setOriginalKey] = useState('G')
@@ -23,6 +24,9 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
   // 화면을 열 때의 값. 바꾼 칸만 저장해서 다른 사람이 고친 칸을 덮지 않습니다.
   const before = useRef<Record<string, unknown> | null>(null)
   const [ready, setReady] = useState(!songId)
+  const [saved, setSaved] = useState<SongCharts>({ charts: [], urls: {} })
+  const [confirm, setConfirm] = useState('') // 지우려는 악보 id
+  const [chartError, setChartError] = useState('') // 지우기 오류는 악보 바로 아래에 보입니다.
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -53,6 +57,40 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
         setReady(true)
       })
   }, [songId])
+
+  useEffect(() => {
+    if (!songId) return
+    loadCharts(songId)
+      .then(setSaved)
+      .catch((e) => setError(errorText(e)))
+  }, [songId])
+
+  async function removeChart(chart: Chart) {
+    if (!songId) return
+    setChartError('')
+    try {
+      await deleteChart(chart)
+      setConfirm('')
+      setSaved(await loadCharts(songId))
+    } catch (e) {
+      setChartError(errorText(e))
+    }
+  }
+
+  // 올린 악보는 목록에서 빼서, 실패해 다시 저장해도 두 번 올라가지 않게 합니다.
+  async function uploadDrafts(id: string) {
+    const total = drafts.reduce((n, d) => n + d.files.length, 0)
+    let started = 0
+    for (const draft of drafts) {
+      await uploadDraft(me.teamId, id, draft, () => {
+        started += 1
+        setBusy(`악보를 올리는 중이에요 (${started}/${total})`)
+      })
+      setDrafts((cur) => cur.filter((d) => d.id !== draft.id))
+      // 중간에 멈춰도 올라간 악보가 보이도록 한 벌마다 다시 읽습니다.
+      if (songId) await loadCharts(id).then(setSaved, () => undefined)
+    }
+  }
 
   const closeLink = (
     <a className="icon-btn" href={songId ? `#/songs/${songId}` : '#/songs'} aria-label="닫기">
@@ -109,7 +147,7 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
       const changed = Object.fromEntries(
         Object.entries(values).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before.current?.[k])),
       )
-      if (Object.keys(changed).length === 0) {
+      if (Object.keys(changed).length === 0 && drafts.length === 0) {
         go(`/songs/${songId}`)
         return
       }
@@ -126,7 +164,11 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
             return
           }
         }
-        mustChange(await db().from('songs').update(changed).eq('id', songId).select('id'))
+        if (Object.keys(changed).length > 0) {
+          mustChange(await db().from('songs').update(changed).eq('id', songId).select('id'))
+          before.current = { ...before.current, ...changed }
+        }
+        await uploadDrafts(songId)
         go(`/songs/${songId}`)
       } catch (err) {
         setBusy('')
@@ -146,19 +188,12 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
       if (insertError) throw insertError
       newId = (data as { id: string }).id
 
-      const total = drafts.reduce((n, d) => n + d.files.length, 0)
-      let started = 0
-      for (const draft of drafts) {
-        await uploadDraft(me.teamId, newId, draft, () => {
-          started += 1
-          setBusy(`악보를 올리는 중이에요 (${started}/${total})`)
-        })
-      }
+      await uploadDrafts(newId)
       go(`/songs/${newId}`)
     } catch (err) {
       if (newId) {
         // 곡은 이미 저장됐으므로 같은 곡이 두 번 생기지 않게 곡 화면으로 옮겨 거기서 다시 올리게 합니다.
-        setFlash(`곡 정보는 저장됐지만 악보를 올리다 멈췄어요. 아래에서 악보를 다시 올려 주세요. (${errorText(err)})`)
+        setFlash(`곡 정보는 저장됐지만 악보를 올리다 멈췄어요. 곡 정보 수정에서 악보를 다시 올려 주세요. (${errorText(err)})`)
         go(`/songs/${newId}`)
       } else {
         setBusy('')
@@ -176,7 +211,7 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
         </button>
       </div>
       <h1>{songId ? '곡 정보 수정' : '곡 등록'}</h1>
-      <fieldset className="plain" disabled={!ready}>
+      <fieldset className="plain" disabled={!ready || Boolean(busy)}>
 
       <div className="field">
         <label htmlFor="title">제목</label>
@@ -197,13 +232,33 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
           </select>
       </div>
 
-      {!songId && (
       <section className="stack-sm">
-        <h2>악보 파일</h2>
+        <h2>{songId ? '악보' : '악보 파일'}</h2>
+        {songId && (
+          <ChartList
+            charts={saved.charts}
+            urls={saved.urls}
+            action={(c) =>
+              confirm === c.id ? (
+                <button type="button" className="text-link danger" onClick={() => removeChart(c)}>
+                  정말 지우기
+                </button>
+              ) : (
+                <button type="button" className="text-link" onClick={() => setConfirm(c.id)}>
+                  지우기
+                </button>
+              )
+            }
+          />
+        )}
+        {chartError && <Notice>{chartError}</Notice>}
         <ChartPicker drafts={drafts} defaultKey={originalKey} onChange={setDrafts} onError={setError} />
-        <p className="hint">키가 다른 악보를 더 올려 두면 콘티에서 골라 쓸 수 있어요.</p>
+        <p className="hint">
+          {songId
+            ? '새로 고른 악보는 곡 저장을 누르면 올라가요. 지우기는 바로 적용돼요.'
+            : '키가 다른 악보를 더 올려 두면 콘티에서 골라 쓸 수 있어요.'}
+        </p>
       </section>
-      )}
 
       <div className="field">
         <span id="tags-label" className="label">

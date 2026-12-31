@@ -1,3 +1,4 @@
+import type { Chart } from './types'
 import { db } from './supabase'
 import { shrinkImage } from './image'
 
@@ -50,4 +51,37 @@ export function takeFlash(): string {
   } catch {
     return ''
   }
+}
+
+export type SongCharts = { charts: Chart[]; urls: Record<string, string> }
+
+export async function loadCharts(songId: string): Promise<SongCharts> {
+  const sb = db()
+  const { data, error } = await sb
+    .from('charts')
+    .select('id, song_id, key, kind, pages')
+    .eq('song_id', songId)
+    .order('created_at')
+  if (error) throw error
+  const charts = (data ?? []) as Chart[]
+
+  // 악보 저장 공간은 비공개라서, 한 시간 동안만 열리는 주소를 받아 화면에 씁니다.
+  const paths = charts.flatMap((c) => c.pages)
+  const urls: Record<string, string> = {}
+  if (paths.length > 0) {
+    const { data: signed, error: signError } = await sb.storage.from('charts').createSignedUrls(paths, 3600)
+    if (signError) throw signError
+    signed?.forEach((s) => {
+      if (s.path && s.signedUrl) urls[s.path] = s.signedUrl
+    })
+  }
+  return { charts, urls }
+}
+
+export async function deleteChart(chart: Chart): Promise<void> {
+  const sb = db()
+  const { error: fileError } = await sb.storage.from('charts').remove(chart.pages)
+  if (fileError) throw fileError
+  const { error: rowError } = await sb.from('charts').delete().eq('id', chart.id)
+  if (rowError) throw rowError
 }
