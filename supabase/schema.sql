@@ -612,3 +612,35 @@ end;
 $$;
 revoke execute on function public.transfer_leader(uuid, uuid) from public, anon;
 grant execute on function public.transfer_leader(uuid, uuid) to authenticated;
+
+-- 6단계: 카카오 로그인.
+-- 카카오를 연결하기 전에 새 휴대폰에서 카카오로 먼저 들어오면 빈 계정이 생겨, 원래 계정에 연결할 수 없게 됩니다.
+-- 팀에도 없고 남긴 필기도 없는 카카오 계정만 본인이 지울 수 있습니다.
+create function public.release_empty_account()
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  -- 이미 지운 뒤 다시 눌러도 그냥 지나갑니다(응답이 끊긴 경우).
+  if not exists (select 1 from auth.users where id = auth.uid()) then
+    return;
+  end if;
+  if exists (select 1 from team_members where user_id = auth.uid())
+     or exists (select 1 from annotations where user_id = auth.uid())
+     or exists (select 1 from teams where created_by = auth.uid())
+     or exists (select 1 from songs where created_by = auth.uid())
+     or exists (select 1 from setlists where created_by = auth.uid()) then
+    raise exception 'account in use';
+  end if;
+  if not exists (select 1 from auth.identities where user_id = auth.uid() and provider = 'kakao') then
+    raise exception 'not a kakao account';
+  end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke execute on function public.release_empty_account() from public, anon;
+grant execute on function public.release_empty_account() to authenticated;

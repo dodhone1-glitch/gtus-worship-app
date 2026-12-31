@@ -292,3 +292,5 @@ h3.label { margin: 4px 0 0; }
 }
 
 .title-row .text-link { flex: none; white-space: nowrap; }
+
+.center-text { text-align: center; }

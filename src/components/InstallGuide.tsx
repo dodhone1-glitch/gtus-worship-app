@@ -58,7 +58,7 @@ export function IosHomeGuide({ code }: { code: string }) {
       <ol className="steps">
         <li>아래 초대 코드를 복사해요</li>
         <li>공유 버튼을 누르고 ‘홈 화면에 추가’를 골라요</li>
-        <li>홈 화면의 ‘Gtus 찬양단’을 열어요</li>
+        <li>홈 화면의 ‘Gtus Worship’을 열어요</li>
         <li>초대 코드를 붙여 넣고 참여해요</li>
       </ol>
       <p className="code-big">{code}</p>

@@ -5,6 +5,7 @@ import { cached, isOfflineError, useFresh } from './lib/offline'
 import type { Membership, Role } from './lib/types'
 import { Notice, TabBar } from './components/ui'
 import Join from './screens/Join'
+import { KakaoSignIn } from './components/KakaoSignIn'
 import { inKakao } from './lib/env'
 import { KakaoGuide } from './components/InstallGuide'
 import Library from './screens/Library'
@@ -145,6 +146,7 @@ export default function App() {
             열어 주세요.
           </p>
           {inKakao() && <KakaoGuide />}
+          <KakaoSignIn />
           <a className="btn ghost" href="#/join">
             초대 코드 입력하기
           </a>

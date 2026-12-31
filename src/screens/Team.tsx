@@ -3,6 +3,7 @@ import { db, errorText } from '../lib/supabase'
 import { PARTS, type Membership, type Role } from '../lib/types'
 import { Icon, Notice, PillGroup, toggleIn } from '../components/ui'
 import { HomeAppCard } from '../components/InstallGuide'
+import KakaoCard from '../components/KakaoCard'
 import MemberEditor from '../components/MemberEditor'
 
 type Member = { user_id: string; name: string; parts: string[]; role: Role }
@@ -185,6 +186,8 @@ export default function Team({ me, onChanged }: { me: Membership; onChanged: () 
         </ul>
         <p className="hint">곡과 악보는 누구나, 콘티는 파트가 ‘인도’인 팀원이 고칠 수 있어요.</p>
       </section>
+
+      <KakaoCard />
 
       <HomeAppCard role={me.role} code={me.inviteCode} />
     </main>

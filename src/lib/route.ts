@@ -10,7 +10,11 @@ export function useRoute(): string[] {
   useEffect(() => {
     const onChange = () => setParts(read())
     window.addEventListener('hashchange', onChange)
-    return () => window.removeEventListener('hashchange', onChange)
+    window.addEventListener('popstate', onChange)
+    return () => {
+      window.removeEventListener('hashchange', onChange)
+      window.removeEventListener('popstate', onChange)
+    }
   }, [])
   return parts
 }
@@ -29,4 +33,10 @@ export function leave(path: string): void {
 
 export function go(path: string): void {
   window.location.hash = path
+}
+
+// 방문 기록을 남기지 않고 주소를 정리한 뒤 화면을 맞춥니다. 밖에서 로그인하고 돌아왔을 때 씁니다.
+export function reset(url: string): void {
+  window.history.replaceState(null, '', url)
+  window.dispatchEvent(new PopStateEvent('popstate'))
 }

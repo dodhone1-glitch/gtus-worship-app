@@ -4,6 +4,7 @@ import { go } from '../lib/route'
 import { inKakao, inviteCodeFrom, isHomeApp, isIOS } from '../lib/env'
 import { IosHomeGuide, KakaoGuide } from '../components/InstallGuide'
 import { PARTS } from '../lib/types'
+import { KakaoSignIn, NoKakaoMember, useKakaoSession } from '../components/KakaoSignIn'
 import { FormChips, Notice, PillGroup, toggleIn } from '../components/ui'
 
 // 초대 링크(#/join/코드)로 들어오면 참여 화면, 아니면 새 팀 만들기 화면입니다.
@@ -20,6 +21,8 @@ export default function Join({ code, onDone }: { code?: string; onDone: () => Pr
   // 안내를 보고도 여기에서 참여하겠다고 한 경우
   const [stay, setStay] = useState(false)
   const [showCreate, setShowCreate] = useState(false)
+  const kakaoSession = useKakaoSession()
+  const [newHere, setNewHere] = useState(false)
 
   useEffect(() => {
     setInvitedTeam(null)
@@ -107,6 +110,8 @@ export default function Join({ code, onDone }: { code?: string; onDone: () => Pr
     </div>
   )
 
+  if (kakaoSession && !newHere) return <NoKakaoMember onNew={() => setNewHere(true)} />
+
   // 참여하기 전에 알맞은 곳으로 안내합니다.
   const guide = stay || badCode ? null : inKakao() ? 'kakao' : joining && isIOS() && !isHomeApp() ? 'ios' : null
 
@@ -144,6 +149,7 @@ export default function Join({ code, onDone }: { code?: string; onDone: () => Pr
           <button type="button" className="btn big" disabled={!codeInput.trim()} onClick={openCode}>
             팀 찾기
           </button>
+          {!kakaoSession && <KakaoSignIn />}
           <button type="button" className="text-link" onClick={() => setShowCreate(true)}>
             새 팀 만들기
           </button>
@@ -213,6 +219,7 @@ export default function Join({ code, onDone }: { code?: string; onDone: () => Pr
         <button className="btn big" type="submit" disabled={busy || (joining && badCode)}>
           {busy ? '잠시만요' : joining ? '팀에 참여하기' : '팀 만들기'}
         </button>
+        {!kakaoSession && <KakaoSignIn invite={code} />}
 
         {joining ? (
           <a className="text-link" href="#/">
