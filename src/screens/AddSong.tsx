@@ -3,24 +3,23 @@ import { db, errorText } from '../lib/supabase'
 import { mustChange } from '../lib/setlists'
 import { go } from '../lib/route'
 import { setFlash, uploadDraft, type Draft } from '../lib/charts'
-import { BASE_TAGS, METERS, type Membership, type Song } from '../lib/types'
+import { BASE_TAGS, MAX_VIDEOS, METERS, type Membership, type Song, type Video } from '../lib/types'
 import { Icon, Notice, PillGroup, toggleIn } from '../components/ui'
 import KeyPicker from '../components/KeyPicker'
 import VideoCard from '../components/VideoCard'
+import { isWebUrl } from '../lib/video'
 import ChartPicker from '../components/ChartPicker'
 
 // songId가 있으면 이미 등록한 곡의 정보를 고칩니다. 악보는 곡 화면에서 올립니다.
 export default function AddSong({ me, songId }: { me: Membership; songId?: string }) {
   const [title, setTitle] = useState('')
   const [originalKey, setOriginalKey] = useState('G')
-  const [tempo, setTempo] = useState('')
   const [meter, setMeter] = useState('4/4')
   const [tags, setTags] = useState<string[]>([])
   const [tagOptions, setTagOptions] = useState<string[]>(BASE_TAGS)
   const [newTag, setNewTag] = useState('')
   const [credit, setCredit] = useState('')
-  const [video, setVideo] = useState('')
-  const [videoTeam, setVideoTeam] = useState('')
+  const [videos, setVideos] = useState<Video[]>([{ url: '', team: '' }])
   // 화면을 열 때의 값. 바꾼 칸만 저장해서 다른 사람이 고친 칸을 덮지 않습니다.
   const before = useRef<Record<string, unknown> | null>(null)
   const [ready, setReady] = useState(!songId)
@@ -32,7 +31,7 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
     if (!songId) return
     db()
       .from('songs')
-      .select('title, original_key, tempo, meter, tags, credit, video_url, video_team')
+      .select('title, original_key, meter, tags, credit, videos')
       .eq('id', songId)
       .maybeSingle()
       .then(({ data, error: queryError }) => {
@@ -41,16 +40,16 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
           return
         }
         const song = data as Song
-        before.current = { ...song }
+        // 저장 때 비교할 수 있게 값 순서를 맞춥니다.
+        const saved = song.videos.map((v) => ({ url: v.url, team: v.team }))
+        before.current = { ...song, videos: saved }
         setTitle(song.title)
         setOriginalKey(song.original_key)
-        setTempo(song.tempo === null ? '' : String(song.tempo))
         setMeter(song.meter)
         setTags(song.tags)
         setTagOptions([...new Set([...BASE_TAGS, ...song.tags])])
         setCredit(song.credit)
-        setVideo(song.video_url)
-        setVideoTeam(song.video_team)
+        setVideos(saved.length > 0 ? saved : [{ url: '', team: '' }])
         setReady(true)
       })
   }, [songId])
@@ -79,6 +78,10 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
     setNewTag('')
   }
 
+  function setVideo(index: number, patch: Partial<Video>) {
+    setVideos((cur) => cur.map((v, i) => (i === index ? { ...v, ...patch } : v)))
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault()
     if (busy || !ready) return
@@ -87,21 +90,19 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
       setError('곡 제목을 적어 주세요.')
       return
     }
-    const tempoNumber = tempo ? Number(tempo) : null
-    if (tempoNumber !== null && (!Number.isInteger(tempoNumber) || tempoNumber < 20 || tempoNumber > 300)) {
-      setError('템포는 20에서 300 사이 숫자로 적어 주세요.')
+    const filled = videos.map((v) => ({ url: v.url.trim(), team: v.team.trim() })).filter((v) => v.url || v.team)
+    if (filled.some((v) => !isWebUrl(v.url))) {
+      setError('참고 영상마다 http로 시작하는 링크를 넣어 주세요.')
       return
     }
 
     const values = {
       title: title.trim(),
       original_key: originalKey,
-      tempo: tempoNumber,
       meter,
       tags,
       credit: credit.trim(),
-      video_url: video.trim(),
-      video_team: videoTeam.trim(),
+      videos: filled,
     }
 
     if (songId) {
@@ -114,6 +115,17 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
       }
       setBusy('곡 정보를 저장하는 중이에요')
       try {
+        // 영상은 목록을 통째로 저장하므로, 그 사이 다른 사람이 고쳤으면 덮지 않습니다.
+        if ('videos' in changed) {
+          const { data, error: readError } = await db().from('songs').select('videos').eq('id', songId).maybeSingle()
+          if (readError) throw readError
+          const now = (data as Pick<Song, 'videos'> | null)?.videos.map((v) => ({ url: v.url, team: v.team }))
+          if (now && JSON.stringify(now) !== JSON.stringify(before.current?.videos)) {
+            setBusy('')
+            setError('그 사이 다른 사람이 참고 영상을 고쳤어요. 적은 내용을 복사해 두고, 화면을 닫았다가 다시 열어 주세요.')
+            return
+          }
+        }
         mustChange(await db().from('songs').update(changed).eq('id', songId).select('id'))
         go(`/songs/${songId}`)
       } catch (err) {
@@ -176,26 +188,13 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
           <KeyPicker id="key" label="원키" value={originalKey} onChange={setOriginalKey} />
       </div>
 
-      <div className="grid-2">
-        <div className="field">
-          <label htmlFor="tempo">템포</label>
-          <input
-            id="tempo"
-            type="number"
-            inputMode="numeric"
-            value={tempo}
-            onChange={(e) => setTempo(e.target.value)}
-            placeholder="72"
-          />
-        </div>
-        <div className="field">
+      <div className="field">
           <label htmlFor="meter">박자</label>
           <select id="meter" value={meter} onChange={(e) => setMeter(e.target.value)}>
             {METERS.map((m) => (
               <option key={m}>{m}</option>
             ))}
           </select>
-        </div>
       </div>
 
       {!songId && (
@@ -232,16 +231,36 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
         <input id="credit" value={credit} onChange={(e) => setCredit(e.target.value)} placeholder="작사, 작곡, 악보 출처" />
       </div>
 
-      <div className="field">
-        <label htmlFor="video">참고 영상</label>
-        <input id="video" type="url" value={video} onChange={(e) => setVideo(e.target.value)} placeholder="유튜브 링크" />
-      </div>
-
-      <div className="field">
-        <label htmlFor="video-team">영상의 찬양팀</label>
-        <input id="video-team" value={videoTeam} onChange={(e) => setVideoTeam(e.target.value)} placeholder="예: 마커스워십" maxLength={60} />
-      </div>
-      <VideoCard url={video.trim()} team={videoTeam.trim()} />
+      <section className="stack-sm">
+        <h2>참고 영상</h2>
+        {videos.map((v, i) => (
+          <div key={i} className="stack-sm">
+            <div className="field">
+              <label htmlFor={`video-${i}`}>영상 {i + 1} 링크</label>
+              <input id={`video-${i}`} type="url" value={v.url} onChange={(e) => setVideo(i, { url: e.target.value })} placeholder="유튜브 링크" maxLength={500} />
+            </div>
+            <div className="field">
+              <label htmlFor={`video-team-${i}`}>영상 {i + 1}의 찬양팀</label>
+              <input id={`video-team-${i}`} value={v.team} onChange={(e) => setVideo(i, { team: e.target.value })} placeholder="예: 마커스워십" maxLength={60} />
+            </div>
+            <VideoCard url={v.url.trim()} team={v.team.trim()} />
+            {(videos.length > 1 || v.url || v.team) && (
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => setVideos((cur) => (cur.length > 1 ? cur.filter((_, j) => j !== i) : [{ url: '', team: '' }]))}
+              >
+                영상 {i + 1} 빼기
+              </button>
+            )}
+          </div>
+        ))}
+        {videos.length < MAX_VIDEOS && (
+          <button type="button" className="btn ghost" onClick={() => setVideos((cur) => [...cur, { url: '', team: '' }])}>
+            영상 추가
+          </button>
+        )}
+      </section>
       </fieldset>
 
       {busy && <Notice kind="info">{busy}</Notice>}

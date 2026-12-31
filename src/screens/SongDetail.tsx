@@ -48,7 +48,7 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
     const sb = db()
     const { data, error: songError } = await sb
       .from('songs')
-      .select('id, team_id, title, original_key, tempo, meter, tags, credit, video_url, video_team, default_form')
+      .select('id, team_id, title, original_key, meter, tags, credit, videos, default_form')
       .eq('id', songId)
       .maybeSingle()
     if (songError) throw songError
@@ -184,14 +184,10 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
       {flash && <Notice>{flash}</Notice>}
       {error && <Notice>{error}</Notice>}
 
-      <dl className="grid-3 meta">
+      <dl className="grid-2 meta">
         <div>
           <dt>원키</dt>
           <dd>{song.original_key}</dd>
-        </div>
-        <div>
-          <dt>템포</dt>
-          <dd>{song.tempo ?? '미정'}</dd>
         </div>
         <div>
           <dt>박자</dt>
@@ -275,10 +271,12 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
         </ul>
       </section>
 
-      {song.video_url && (
+      {song.videos.length > 0 && (
         <section className="stack-sm">
           <h2>참고 영상</h2>
-          <VideoCard url={song.video_url} team={song.video_team} />
+          {song.videos.map((v, i) => (
+            <VideoCard key={i} url={v.url} team={v.team} />
+          ))}
         </section>
       )}
 

@@ -89,7 +89,6 @@ export default function SetlistItemScreen({
             <h1>{item.songs.title}</h1>
             <p className="muted">
               원키 {item.songs.original_key}
-              {item.songs.tempo !== null && `, 템포 ${item.songs.tempo}`}
             </p>
           </div>
 

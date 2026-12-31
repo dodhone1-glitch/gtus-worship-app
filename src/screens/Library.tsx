@@ -14,7 +14,7 @@ export default function Library({ me }: { me: Membership }) {
     let cancelled = false
     db()
       .from('songs')
-      .select('id, team_id, title, original_key, tempo, meter, tags, credit, video_url, video_team, default_form, charts(id, key, kind, pages)')
+      .select('id, team_id, title, original_key, meter, tags, credit, videos, default_form, charts(id, key, kind, pages)')
       .eq('team_id', me.teamId)
       .order('title')
       .then(({ data, error: queryError }) => {
@@ -112,7 +112,6 @@ export default function Library({ me }: { me: Membership }) {
                     {keys.length > 0 ? `악보 ${s.charts?.length}개 (${keys.join(', ')})` : '악보 없음'}
                   </span>
                 </span>
-                {s.tempo !== null && <span className="row-side">템포 {s.tempo}</span>}
               </a>
             </li>
           )

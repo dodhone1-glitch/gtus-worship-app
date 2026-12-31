@@ -5,7 +5,7 @@ import { addSongs } from '../lib/setlists'
 import type { Membership } from '../lib/types'
 import { Icon, Notice } from '../components/ui'
 
-type Choice = { id: string; title: string; original_key: string; tempo: number | null }
+type Choice = { id: string; title: string; original_key: string }
 
 export default function AddToSetlist({ me, setlistId }: { me: Membership; setlistId: string }) {
   const [songs, setSongs] = useState<Choice[] | null>(null)
@@ -17,7 +17,7 @@ export default function AddToSetlist({ me, setlistId }: { me: Membership; setlis
   useEffect(() => {
     db()
       .from('songs')
-      .select('id, title, original_key, tempo')
+      .select('id, title, original_key')
       .eq('team_id', me.teamId)
       .order('title')
       .then(({ data, error: queryError }) => {
@@ -84,7 +84,6 @@ export default function AddToSetlist({ me, setlistId }: { me: Membership; setlis
                 <span className="keybox">{s.original_key}</span>
                 <span className="row-main">
                   <span className="row-title">{s.title}</span>
-                  {s.tempo !== null && <span className="row-sub">템포 {s.tempo}</span>}
                 </span>
                 {n > 0 && <span className="badge ink">{n}번째</span>}
               </button>

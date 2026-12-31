@@ -20,17 +20,19 @@ export type Chart = {
   pages: string[]
 }
 
+export type Video = { url: string; team: string }
+
+export const MAX_VIDEOS = 5
+
 export type Song = {
   id: string
   team_id: string
   title: string
   original_key: string
-  tempo: number | null
   meter: string
   tags: string[]
   credit: string
-  video_url: string
-  video_team: string
+  videos: Video[]
   default_form: Section[]
   charts?: Pick<Chart, 'id' | 'key' | 'kind' | 'pages'>[]
 }

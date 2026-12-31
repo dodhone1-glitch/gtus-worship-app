@@ -377,3 +377,8 @@ grant execute on function public.save_item_form(uuid, jsonb, jsonb) to authentic
 alter table public.setlist_items drop constraint setlist_items_key_check;
 alter table public.setlist_items add constraint setlist_items_key_check check (char_length(key) <= 8);
 alter table public.songs add column video_team text not null default '' check (char_length(video_team) <= 60);
+
+-- 참고 영상 여러 개: [{url, team}]. 예전 video_url, video_team, tempo 칸은 앱이 더 쓰지 않습니다.
+alter table public.songs add column videos jsonb not null default '[]'::jsonb
+  check (jsonb_typeof(videos) = 'array' and jsonb_array_length(videos) <= 5 and octet_length(videos::text) <= 6000);
+update public.songs set videos = jsonb_build_array(jsonb_build_object('url', video_url, 'team', video_team)) where video_url <> '';
