@@ -191,7 +191,7 @@ export default function SetlistItemScreen({
           )}
 
           {missingChart(item) && <Notice kind="info">{item.key}키 악보가 아직 없어요.</Notice>}
-          {pickedOtherKey(key ?? item.key, sheets ?? item.sheets ?? [], item.songs.charts) && (
+          {isLeader && pickedOtherKey(key ?? item.key, sheets ?? item.sheets ?? [], item.songs.charts) && (
             <Notice kind="info">고른 악보에 {(key ?? item.key).split('-')[0]}키 악보가 없어요. 보여 줄 악보를 확인해 주세요.</Notice>
           )}
 

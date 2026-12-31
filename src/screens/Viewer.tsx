@@ -409,11 +409,6 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
     if (to) setPlace({ id: to.e.id, page: to.page })
   }
 
-  const goSong = (step: number) => {
-    const e = entries[index + step]
-    if (e) setPlace({ id: e.id, page: 0 })
-  }
-
   const memos = [entry.memo, ...entry.form.map((s, i) => (s.memo ? `${i + 1}. ${s.t} ${s.memo}` : ''))].filter(Boolean)
 
   return (
@@ -453,11 +448,9 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
                   ))}
                 </select>
               )}
-              {chart && startKey(chart.key) !== startKey(entry.key) && (
+              {chart && chosenSheets(entry).length === 0 && startKey(chart.key) !== startKey(entry.key) && (
                 <p className="viewer-warn">
-                  {chosenSheets(entry).length > 0
-                    ? `이번 키는 ${entry.key}, 지금 악보는 ${chart.key}키예요`
-                    : `${entry.key}키 악보가 없어 ${chart.key}키 악보를 보여 드려요`}
+                  {entry.key}키 악보가 없어 {chart.key}키 악보를 보여 드려요
                 </p>
               )}
               {error && <Notice>{error}</Notice>}
@@ -587,26 +580,18 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
       <div className={bars && !tool ? 'fold' : 'fold shut'}>
         <div>
             <footer className="viewer-foot">
-              {entries.length > 1 ? (
-                <button type="button" className="viewer-song" disabled={index === 0} onClick={() => goSong(-1)}>
-                  <Icon name="back" size={20} />
-                  이전 곡
-                </button>
-              ) : (
-                <span />
-              )}
+              <button type="button" className="viewer-song" disabled={!prevPlace} onClick={() => turnPage(-1)}>
+                <Icon name="back" size={20} />
+                이전 쪽
+              </button>
               <p className="viewer-count" role="status">
                 <strong>{!chart || count === undefined ? '' : `${page + 1} / ${count}쪽`}</strong>
                 {entries.length > 1 && <span>{`${entries.length}곡 중 ${index + 1}번째`}</span>}
               </p>
-              {entries.length > 1 ? (
-                <button type="button" className="viewer-song" disabled={index === entries.length - 1} onClick={() => goSong(1)}>
-                  다음 곡
-                  <Icon name="next" size={20} />
-                </button>
-              ) : (
-                <span />
-              )}
+              <button type="button" className="viewer-song" disabled={!nextPlace} onClick={() => turnPage(1)}>
+                다음 쪽
+                <Icon name="next" size={20} />
+              </button>
             </footer>
         </div>
       </div>

@@ -103,16 +103,13 @@ export default function SheetPicker({
     Array.from({ length: chart.kind === 'pdf' ? (counts[chart.id] ?? 0) : chart.pages.length }, (_, p) => ({ chart, p })),
   )
 
+  // 누른 순서가 콘티에서 보이는 순서입니다. 아직 못 읽은 PDF의 선택도 그대로 둡니다.
   function toggle(ref: SheetRef) {
-    // 아직 못 읽은 PDF의 선택은 빠뜨리지 않고, 누른 것만 더하거나 뺍니다.
-    const next = value.some((x) => same(x, ref)) ? value.filter((x) => !same(x, ref)) : [...value, ref]
-    // 누른 순서와 상관없이 늘어놓은 순서대로 보여 줍니다.
-    const order = (x: SheetRef) => (charts ?? []).findIndex((c) => c.id === x.c)
-    onChange(next.sort((a, b) => order(a) - order(b) || a.p - b.p))
+    onChange(value.some((x) => same(x, ref)) ? value.filter((x) => !same(x, ref)) : [...value, ref])
   }
 
-  // 지워진 악보의 선택은 세지 않습니다. 뷰어도 보여 주지 않습니다.
-  const kept = value.filter((x) => charts?.some((c) => c.id === x.c && (c.kind === 'pdf' || x.p < c.pages.length))).length
+  // 지워진 악보의 선택은 세지도, 번호를 붙이지도 않습니다. 뷰어도 보여 주지 않습니다.
+  const kept = value.filter((x) => charts?.some((c) => c.id === x.c && (c.kind === 'pdf' || x.p < c.pages.length)))
 
   return (
     <fieldset className="sheet-picker stack-sm">
@@ -123,17 +120,20 @@ export default function SheetPicker({
       {all.length > 0 && (
         <>
           <p className="hint">
-            {kept > 0 ? `고른 ${kept}장만 보여요.` : '고르지 않으면 연주 키에 맞는 악보가 모두 보여요.'}
+            {kept.length > 0
+              ? `고른 ${kept.length}장만 번호 순서대로 보여요.`
+              : '고르지 않으면 연주 키에 맞는 악보가 모두 보여요. 누른 순서대로 번호가 붙어요.'}
           </p>
           <div className="sheet-grid">
             {all.map(({ chart, p }) => {
               const ref = { c: chart.id, p }
-              const on = value.some((x) => same(x, ref))
+              const order = kept.findIndex((x) => same(x, ref)) + 1
+              const on = order > 0
               return (
                 <button key={`${chart.id}:${p}`} type="button" className="sheet-choice" aria-pressed={on} onClick={() => toggle(ref)}>
                   <Thumb chart={chart} page={p} />
                   <span className="sheet-label">
-                    {on && <Icon name="check" size={18} />}
+                    {on && <span className="sheet-order">{order}</span>}
                     {chart.key}키 {p + 1}쪽
                   </span>
                 </button>
