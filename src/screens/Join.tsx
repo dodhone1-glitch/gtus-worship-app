@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { db, errorText } from '../lib/supabase'
 import { go } from '../lib/route'
+import { inKakao, inviteCodeFrom, isHomeApp, isIOS } from '../lib/env'
+import { IosHomeGuide, KakaoGuide } from '../components/InstallGuide'
 import { PARTS } from '../lib/types'
 import { FormChips, Notice, PillGroup, toggleIn } from '../components/ui'
 
@@ -15,6 +17,9 @@ export default function Join({ code, onDone }: { code?: string; onDone: () => Pr
   const [showCode, setShowCode] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // 안내를 보고도 여기에서 참여하겠다고 한 경우
+  const [stay, setStay] = useState(false)
+  const [showCreate, setShowCreate] = useState(false)
 
   useEffect(() => {
     setInvitedTeam(null)
@@ -64,6 +69,11 @@ export default function Join({ code, onDone }: { code?: string; onDone: () => Pr
     }
   }
 
+  function openCode() {
+    const next = inviteCodeFrom(codeInput)
+    if (next) go(`/join/${next}`)
+  }
+
   const joining = Boolean(code)
   const heading = joining
     ? invitedTeam
@@ -73,11 +83,78 @@ export default function Join({ code, onDone }: { code?: string; onDone: () => Pr
         : '초대받은 팀을 찾는 중이에요'
     : '우리 팀을 만들어요'
 
+  // 코드를 넣는 칸. 여기에서 엔터를 누르면 팀 만들기가 아니라 코드 확인이 되게 합니다.
+  const codeField = (
+    <input
+      id="invite-code"
+      value={codeInput}
+      onChange={(e) => setCodeInput(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter') return
+        e.preventDefault()
+        openCode()
+      }}
+      placeholder="초대 코드"
+      autoCapitalize="none"
+      autoCorrect="off"
+    />
+  )
+
+  // 참여 화면들의 맨 위 송폼 칸
+  const mark = (
+    <div aria-hidden="true">
+      <FormChips form={['I', 'V1', 'C', 'B', 'O'].map((t) => ({ t, memo: '' }))} />
+    </div>
+  )
+
+  // 참여하기 전에 알맞은 곳으로 안내합니다.
+  const guide = stay || badCode ? null : inKakao() ? 'kakao' : joining && isIOS() && !isHomeApp() ? 'ios' : null
+
+  if (guide) {
+    return (
+      <main className="screen join">
+        {mark}
+        <div className="stack-sm">
+          <h1>{joining ? heading : '브라우저에서 시작해 주세요'}</h1>
+        </div>
+        {guide === 'kakao' ? <KakaoGuide /> : <IosHomeGuide code={code!} />}
+        <div className="bottom-actions">
+          <button type="button" className="text-link" onClick={() => setStay(true)}>
+            {guide === 'kakao' ? '카카오톡 안에서 계속하기' : '추가하지 않고 여기에서 참여하기'}
+          </button>
+        </div>
+      </main>
+    )
+  }
+
+  // 홈 화면 앱을 처음 연 팀원은 팀을 만드는 것이 아니라 초대 코드를 넣어야 합니다.
+  if (!joining && isHomeApp() && !showCreate) {
+    return (
+      <main className="screen join">
+        {mark}
+        <div className="stack-sm">
+          <h1>초대 코드를 넣어 주세요</h1>
+          <p className="muted">받은 초대 링크를 통째로 붙여 넣어도 돼요.</p>
+        </div>
+        <div className="field">
+          <label htmlFor="invite-code">초대 코드</label>
+          {codeField}
+        </div>
+        <div className="bottom-actions">
+          <button type="button" className="btn big" disabled={!codeInput.trim()} onClick={openCode}>
+            팀 찾기
+          </button>
+          <button type="button" className="text-link" onClick={() => setShowCreate(true)}>
+            새 팀 만들기
+          </button>
+        </div>
+      </main>
+    )
+  }
+
   return (
     <form className="screen join" onSubmit={submit}>
-      <div aria-hidden="true">
-        <FormChips form={['I', 'V1', 'C', 'B', 'O'].map((t) => ({ t, memo: '' }))} />
-      </div>
+      {mark}
 
       <div className="stack-sm">
         <h1>{heading}</h1>
@@ -146,17 +223,12 @@ export default function Join({ code, onDone }: { code?: string; onDone: () => Pr
             <label htmlFor="invite-code" className="sr-only">
               초대 코드
             </label>
-            <input
-              id="invite-code"
-              value={codeInput}
-              onChange={(e) => setCodeInput(e.target.value.trim())}
-              placeholder="초대 코드"
-            />
+            {codeField}
             <button
               type="button"
               className="btn ghost"
-              disabled={!codeInput}
-              onClick={() => go(`/join/${codeInput}`)}
+              disabled={!codeInput.trim()}
+              onClick={openCode}
             >
               확인
             </button>

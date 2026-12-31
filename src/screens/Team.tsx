@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { db, errorText } from '../lib/supabase'
 import { PARTS, type Membership, type Role } from '../lib/types'
 import { Icon, Notice, PillGroup, toggleIn } from '../components/ui'
+import { HomeAppCard } from '../components/InstallGuide'
 
 type Member = { user_id: string; name: string; parts: string[]; role: Role }
 
@@ -153,6 +154,8 @@ export default function Team({ me, onChanged }: { me: Membership; onChanged: () 
         </ul>
         <p className="hint">곡 정보와 악보는 인도자만 고칠 수 있어요.</p>
       </section>
+
+      <HomeAppCard role={me.role} />
     </main>
   )
 }

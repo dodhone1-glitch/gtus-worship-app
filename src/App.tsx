@@ -5,6 +5,8 @@ import { cached, isOfflineError, useFresh } from './lib/offline'
 import type { Membership, Role } from './lib/types'
 import { Notice, TabBar } from './components/ui'
 import Join from './screens/Join'
+import { inKakao } from './lib/env'
+import { KakaoGuide } from './components/InstallGuide'
 import Library from './screens/Library'
 import AddSong from './screens/AddSong'
 import SongDetail from './screens/SongDetail'
@@ -142,6 +144,7 @@ export default function App() {
             인도자에게 받은 초대 링크를 누르면 참여할 수 있어요. 이미 참여했다면 처음 참여한 브라우저나 홈 화면의 앱에서
             열어 주세요.
           </p>
+          {inKakao() && <KakaoGuide />}
           <a className="btn ghost" href="#/join">
             초대 코드 입력하기
           </a>
