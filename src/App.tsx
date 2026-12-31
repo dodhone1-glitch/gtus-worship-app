@@ -164,6 +164,8 @@ export default function App() {
 
   if (section === 'songs' && arg === 'new') {
     screen = <AddSong me={membership} />
+  } else if (section === 'songs' && arg && sub === 'edit') {
+    screen = <AddSong key={arg} me={membership} songId={arg} />
   } else if (section === 'songs' && arg && sub === 'form') {
     screen = <SongForm key={arg} me={membership} songId={arg} />
   } else if (section === 'songs' && arg) {

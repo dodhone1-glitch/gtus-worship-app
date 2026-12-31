@@ -14,7 +14,7 @@ export default function Library({ me }: { me: Membership }) {
     let cancelled = false
     db()
       .from('songs')
-      .select('id, team_id, title, original_key, tempo, meter, tags, credit, video_url, default_form, charts(id, key, kind, pages)')
+      .select('id, team_id, title, original_key, tempo, meter, tags, credit, video_url, video_team, default_form, charts(id, key, kind, pages)')
       .eq('team_id', me.teamId)
       .order('title')
       .then(({ data, error: queryError }) => {

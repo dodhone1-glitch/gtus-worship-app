@@ -1,5 +1,5 @@
 import { useRef, type ChangeEvent } from 'react'
-import { KEYS } from '../lib/types'
+import KeyPicker from './KeyPicker'
 import { MAX_PDF_MB, type Draft } from '../lib/charts'
 import { Icon } from './ui'
 
@@ -64,15 +64,12 @@ export default function ChartPicker({
               이 악보의 키
             </label>
           </span>
-          <select
+          <KeyPicker
             id={`key-${d.id}`}
+            label="이 악보의 키"
             value={d.key}
-            onChange={(e) => onChange(drafts.map((x) => (x.id === d.id ? { ...x, key: e.target.value } : x)))}
-          >
-            {KEYS.map((k) => (
-              <option key={k}>{k}</option>
-            ))}
-          </select>
+            onChange={(v) => onChange(drafts.map((x) => (x.id === d.id ? { ...x, key: v } : x)))}
+          />
           <button
             type="button"
             className="icon-btn"

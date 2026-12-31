@@ -30,6 +30,7 @@ export type Song = {
   tags: string[]
   credit: string
   video_url: string
+  video_team: string
   default_form: Section[]
   charts?: Pick<Chart, 'id' | 'key' | 'kind' | 'pages'>[]
 }

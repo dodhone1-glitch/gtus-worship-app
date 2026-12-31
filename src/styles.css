@@ -89,6 +89,9 @@ input::placeholder { color: var(--sub); }
 .formchips.sm .formchip { min-width: 20px; height: 24px; padding: 0 4px; border-radius: 4px; font-size: 11px; }
 .formchip.chorus { background: var(--hi); }
 .formchip.pre { background: #fff6c2; }
+.formchip.post { background: #fff6c2; border-style: dashed; }
+.numbered { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+.chipnum { font-size: 12px; line-height: 1; color: var(--sub); font-variant-numeric: tabular-nums; }
 .formchip.bridge { background: var(--ink); color: #fff; }
 .formchip.etc { background: var(--chip); border-color: var(--chip); }
 
@@ -96,8 +99,8 @@ input::placeholder { color: var(--sub); }
 .formchip.selected { box-shadow: 0 0 0 2px var(--card), 0 0 0 5px var(--pen); }
 .formchip.noted { position: relative; }
 .formchip.noted::after { content: ''; position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border: 2px solid var(--card); border-radius: 50%; background: var(--red); }
-.palette { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.palette .formchip { min-width: 0; }
+.palette { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.palette .formchip { min-width: 0; padding: 0; font-size: 15px; white-space: nowrap; }
 .palette .formchip:disabled { opacity: 0.5; cursor: default; }
 .section-tools { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .btn.small.quiet { background: var(--card); border-color: var(--line); color: var(--ink); }
@@ -132,7 +135,7 @@ button.row.pick.on { border-color: var(--pen); }
 .row-sub { font-size: 13px; font-weight: 400; color: var(--sub); }
 .row-warn { color: #8f1d14; font-size: 13px; font-weight: 600; }
 .row-side { flex: none; font-size: 12px; color: var(--sub); }
-.keybox { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--paper); font-size: 18px; font-weight: 700; }
+.keybox { min-width: 40px; height: 40px; padding: 0 4px; white-space: nowrap; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--paper); font-size: 18px; font-weight: 700; }
 .keybox.hi { background: var(--hi); color: var(--ink); }
 .empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px; border: 1.5px dashed #8b95ab; border-radius: 14px; font-size: 15px; }
 
@@ -150,8 +153,16 @@ button.row.pick.on { border-color: var(--pen); }
 .chart-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .upload { min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1.5px dashed #8b95ab; border-radius: 12px; background: transparent; color: var(--pen); font-size: 13px; font-weight: 600; }
 .draft { display: flex; align-items: center; gap: 10px; padding: 10px 6px 10px 14px; border-radius: 12px; background: var(--card); }
-.draft select { width: auto; height: 44px; }
-.video-link { align-self: flex-start; min-height: 48px; padding: 0 14px; display: inline-flex; align-items: center; gap: 10px; border-radius: 12px; background: var(--card); font-size: 14px; font-weight: 600; }
+.draft { flex-wrap: wrap; }
+.draft .row-main { flex-basis: 60%; }
+.draft .keypicker { order: 1; flex-basis: 100%; }
+.draft select { height: 44px; }
+.keypicker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.keypicker select { width: 72px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.video-card { display: flex; flex-direction: column; flex: none; overflow: hidden; border-radius: 12px; background: var(--card); font-size: 14px; font-weight: 600; }
+.video-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.video-caption { min-height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 8px; }
 
 /* 팀 */
 .card-box { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; background: var(--card); }
@@ -185,3 +196,5 @@ button.row.pick.on { border-color: var(--pen); }
 @media (prefers-reduced-motion: no-preference) {
   .btn, .pill { transition: background-color 0.12s, border-color 0.12s; }
 }
+
+.title-row .text-link { flex: none; white-space: nowrap; }

@@ -3,8 +3,8 @@ import { db, errorText } from '../lib/supabase'
 import { go } from '../lib/route'
 import { useLive } from '../lib/live'
 import { listItems, missingChart, mustChange, type SetlistItem } from '../lib/setlists'
-import { sectionName } from '../lib/form'
-import { KEYS, type Membership } from '../lib/types'
+import type { Membership } from '../lib/types'
+import KeyPicker from '../components/KeyPicker'
 import { FormChips, Icon, Notice } from '../components/ui'
 
 export default function SetlistItemScreen({
@@ -97,14 +97,15 @@ export default function SetlistItemScreen({
             <>
               <div className="field">
                 <label htmlFor="item-key">이번 연주 키</label>
-                <select id="item-key" value={key ?? item.key} onChange={(e) => {
+                <KeyPicker
+                  id="item-key"
+                  label="이번 연주 키"
+                  value={key ?? item.key}
+                  onChange={(v) => {
                     begin()
-                    setKey(e.target.value)
-                  }}>
-                  {KEYS.map((k) => (
-                    <option key={k}>{k}</option>
-                  ))}
-                </select>
+                    setKey(v)
+                  }}
+                />
               </div>
               <div className="field">
                 <label htmlFor="item-memo">이번 콘티 메모</label>
@@ -153,7 +154,7 @@ export default function SetlistItemScreen({
                   s.memo && (
                     <li key={i}>
                       <strong>
-                        {i + 1}. {sectionName(s.t)}
+                        {i + 1}. {s.t}
                       </strong>
                       <span>{s.memo}</span>
                     </li>

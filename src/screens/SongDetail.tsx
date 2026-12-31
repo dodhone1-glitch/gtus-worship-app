@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { db, errorText } from '../lib/supabase'
 import { go } from '../lib/route'
 import { takeFlash, uploadDraft, type Draft } from '../lib/charts'
-import { sectionName } from '../lib/form'
 import { addSongs, currentSetlist, dateLabel, listSetlists, today, type Setlist } from '../lib/setlists'
 import type { Chart, Membership, Song } from '../lib/types'
 import { FormChips, Icon, Notice } from '../components/ui'
+import VideoCard from '../components/VideoCard'
 import ChartPicker from '../components/ChartPicker'
 
 type Loaded = { song: Song; charts: Chart[]; urls: Record<string, string> }
@@ -48,7 +48,7 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
     const sb = db()
     const { data, error: songError } = await sb
       .from('songs')
-      .select('id, team_id, title, original_key, tempo, meter, tags, credit, video_url, default_form')
+      .select('id, team_id, title, original_key, tempo, meter, tags, credit, video_url, video_team, default_form')
       .eq('id', songId)
       .maybeSingle()
     if (songError) throw songError
@@ -170,7 +170,14 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
       </div>
 
       <div className="stack-sm">
-        <h1>{song.title}</h1>
+        <div className="title-row center-y">
+          <h1>{song.title}</h1>
+          {isLeader && (
+            <a className="text-link" href={`#/songs/${songId}/edit`}>
+              곡 정보 수정
+            </a>
+          )}
+        </div>
         {song.tags.length > 0 && <p className="muted">{song.tags.join(', ')}</p>}
       </div>
 
@@ -259,7 +266,7 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
               s.memo && (
                 <li key={i}>
                   <strong>
-                    {i + 1}. {sectionName(s.t)}
+                    {i + 1}. {s.t}
                   </strong>
                   <span>{s.memo}</span>
                 </li>
@@ -271,10 +278,7 @@ export default function SongDetail({ me, songId }: { me: Membership; songId: str
       {song.video_url && (
         <section className="stack-sm">
           <h2>참고 영상</h2>
-          <a className="video-link" href={song.video_url} target="_blank" rel="noreferrer">
-            <Icon name="video" size={20} />
-            영상 열기
-          </a>
+          <VideoCard url={song.video_url} team={song.video_team} />
         </section>
       )}
 

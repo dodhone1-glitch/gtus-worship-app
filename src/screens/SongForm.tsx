@@ -232,9 +232,9 @@ export default function SongForm({
           <section className="card-box" aria-label="곡 진행 순서">
             {draft.length === 0 && <p className="muted">아래에서 구간을 눌러 순서대로 추가하세요.</p>}
             <div className="formchips">
-              {draft.map((s) => (
+              {draft.map((s, i) => (
+                <span key={s.id} className="numbered">
                 <button
-                  key={s.id}
                   type="button"
                   className={`formchip ${formKind(s.t)}${s.id === sel ? ' selected' : ''}${s.memo ? ' noted' : ''}`}
                   aria-pressed={s.id === sel}
@@ -243,12 +243,14 @@ export default function SongForm({
                 >
                   {s.t}
                 </button>
+                <span className="chipnum" aria-hidden="true">{i + 1}</span>
+                </span>
               ))}
             </div>
             {current && (
               <div className="section-tools">
                 <p className="label">
-                  {sectionName(current.t)}, {draft.length}개 중 {index + 1}번째
+                  {index + 1}. {current.t}
                 </p>
                 <div className="grid-3">
                   <button type="button" className="btn small quiet" disabled={index === 0} onClick={() => move(-1)}>
@@ -302,7 +304,7 @@ export default function SongForm({
                 </button>
               ))}
             </div>
-            <p className="hint">I 전주, V 절, PC 프리코러스, C 후렴, B 브릿지, O 후주</p>
+            <p className="hint">I 전주, V 절, PC 프리코러스, C 후렴, PoC 포스트코러스, B 브릿지, O 후주</p>
           </section>
 
           {scope === 'set' && source.own !== null && !dirty && (

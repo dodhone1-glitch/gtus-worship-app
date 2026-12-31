@@ -53,9 +53,10 @@ export async function addSongs(setlistId: string, songIds: string[]): Promise<vo
   if (error) throw error
 }
 
-// 고른 키의 악보가 없으면 true (악보를 하나도 안 올린 곡은 따로 알리지 않습니다)
+// 시작 키의 악보가 없으면 true. 전조 곡('C-D')은 시작 키가 같으면 있는 것으로 봅니다.
+// (악보를 하나도 안 올린 곡은 따로 알리지 않습니다)
 export function missingChart(item: SetlistItem): boolean {
-  return item.songs.charts.length > 0 && !item.songs.charts.some((c) => c.key === item.key)
+  return item.songs.charts.length > 0 && !item.songs.charts.some((c) => c.key.split('-')[0] === item.key.split('-')[0])
 }
 
 // 권한이 없으면 서버는 오류 없이 0건으로 끝냅니다. 바뀐 것이 없으면 실패로 알립니다.

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import type { Section } from '../lib/form'
 
 type IconName =
@@ -112,8 +112,9 @@ export function toggleIn(list: string[], value: string): string[] {
 }
 
 // 송폼 칸: 절은 흰 칸, 후렴은 노란 칸, 브릿지는 남색 칸, 그 밖은 회색 칸
-export function formKind(section: string): 'verse' | 'chorus' | 'bridge' | 'pre' | 'etc' {
+export function formKind(section: string): 'verse' | 'chorus' | 'bridge' | 'pre' | 'post' | 'etc' {
   if (section === 'PC') return 'pre'
+  if (section === 'PoC') return 'post'
   const k = section.charAt(0)
   if (k === 'V') return 'verse'
   if (k === 'C') return 'chorus'
@@ -124,11 +125,18 @@ export function formKind(section: string): 'verse' | 'chorus' | 'bridge' | 'pre'
 export function FormChips({ form, size = 'md' }: { form: Section[]; size?: 'sm' | 'md' }) {
   return (
     <div className={`formchips ${size}`}>
-      {form.map((s, i) => (
-        <span key={i} className={`formchip ${formKind(s.t)}`}>
-          {s.t}
-        </span>
-      ))}
+      {form.map((s, i) => {
+        const chip = <span className={`formchip ${formKind(s.t)}`}>{s.t}</span>
+        // 작은 칸(목록)에는 번호를 붙이지 않습니다.
+        return size === 'sm' ? (
+          <Fragment key={i}>{chip}</Fragment>
+        ) : (
+          <span key={i} className="numbered">
+            {chip}
+            <span className="chipnum">{i + 1}</span>
+          </span>
+        )
+      })}
     </div>
   )
 }

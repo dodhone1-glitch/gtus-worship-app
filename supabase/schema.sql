@@ -372,3 +372,8 @@ end;
 $$;
 revoke execute on function public.save_item_form(uuid, jsonb, jsonb) from public, anon;
 grant execute on function public.save_item_form(uuid, jsonb, jsonb) to authenticated;
+
+-- 전조가 있는 곡의 키('B♭-E♭-A♭')와 참고 영상의 찬양팀 이름
+alter table public.setlist_items drop constraint setlist_items_key_check;
+alter table public.setlist_items add constraint setlist_items_key_check check (char_length(key) <= 8);
+alter table public.songs add column video_team text not null default '' check (char_length(video_team) <= 60);
