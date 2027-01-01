@@ -163,19 +163,22 @@ async function fetchChart(chartId: string): Promise<Note[] | null> {
 }
 
 // 서버의 내 필기를 받아 옵니다(다른 기기에서 적은 것 포함). 못 보낸 것은 그대로 둡니다.
-export function pullNotes(userId: string, chartIds: string[]): Promise<unknown> {
+// 모두 새로 받았으면 true. 하나라도 못 받았으면(오프라인 포함) false.
+export function pullNotes(userId: string, chartIds: string[]): Promise<boolean> {
+  let got = 0
   return exclusive(async () => {
     for (const id of chartIds) {
       if (!navigator.onLine) return
       const server = await fetchChart(id)
       if (!server) continue
+      got += 1
       await mutate(userId, (all) => {
         const chart = of(all, id)
         const mine = chart.rows.filter((x) => chart.add.includes(x.id))
         chart.rows = [...server.filter((x) => !erased.has(x.id) && !chart.del.includes(x.id) && !chart.add.includes(x.id)), ...mine]
       })
     }
-  })
+  }).then(() => got === chartIds.length)
 }
 
 // 화면에 보일 필기. 아직 읽는 중이면 null.

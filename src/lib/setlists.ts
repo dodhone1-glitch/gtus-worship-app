@@ -22,13 +22,15 @@ export type SetlistItem = {
     title: string
     original_key: string
     default_form: Section[]
+    meter?: string
+    credit?: string
     videos: Video[]
     charts: { id: string; key: string }[]
   }
 }
 
 const SETLIST_COLS = 'id, service_date, title, note'
-const ITEM_COLS = 'id, setlist_id, song_id, position, key, memo, video, form, sheets, songs(title, original_key, default_form, videos, charts(id, key))'
+const ITEM_COLS = 'id, setlist_id, song_id, position, key, memo, video, form, sheets, songs(title, original_key, default_form, meter, credit, videos, charts(id, key))'
 
 // 새 날짜부터 늘어놓은 콘티 목록
 export function listSetlists(teamId: string): Promise<Setlist[]> {

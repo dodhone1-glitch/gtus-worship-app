@@ -3,7 +3,7 @@ import type { Section } from '../lib/form'
 
 type IconName =
   | 'list' | 'note' | 'team' | 'plus' | 'back' | 'close' | 'search'
-  | 'calendar' | 'camera' | 'image' | 'pdf' | 'pencil' | 'video' | 'next' | 'marker' | 'text' | 'eraser' | 'undo' | 'check'
+  | 'calendar' | 'camera' | 'image' | 'pdf' | 'pencil' | 'video' | 'next' | 'marker' | 'text' | 'eraser' | 'undo' | 'check' | 'metronome'
 
 const PATHS: Record<IconName, ReactNode> = {
   list: <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />,
@@ -29,6 +29,7 @@ const PATHS: Record<IconName, ReactNode> = {
   eraser: <path d="M8 19l-4.5-4.5L14 4l6 6-9 9zM9 9l6 6M8 19h12" />,
   undo: <path d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10" />,
   check: <path d="M5 12.5l4.5 4.5L19 7" />,
+  metronome: <path d="M7 21l3-17h4l3 17zM8.5 15h7M12 15l6-9" />,
   search: (
     <>
       <circle cx="11" cy="11" r="7" />

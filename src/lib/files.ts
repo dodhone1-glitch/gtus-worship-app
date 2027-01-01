@@ -7,9 +7,18 @@ const memory = new Map<string, Promise<Blob>>()
 
 async function download(path: string): Promise<Blob> {
   if (!navigator.onLine) throw new Error('Failed to fetch')
-  const { data, error } = await db().storage.from('charts').download(path)
-  if (error) throw error
-  return data
+  // 연결이 멈춘 채로 있으면 끝없이 기다리지 않고 실패로 알립니다.
+  let timer = 0
+  const stalled = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => reject(new Error('Failed to fetch')), 60000)
+  })
+  try {
+    const { data, error } = await Promise.race([db().storage.from('charts').download(path), stalled])
+    if (error) throw error
+    return data
+  } finally {
+    window.clearTimeout(timer)
+  }
 }
 
 export function chartFile(path: string): Promise<Blob> {

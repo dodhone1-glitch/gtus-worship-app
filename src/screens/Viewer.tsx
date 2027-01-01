@@ -14,19 +14,17 @@ import { FormChips, Icon, Notice } from '../components/ui'
 import { chartLabel } from '../components/ChartList'
 import SheetPage from '../components/SheetPage'
 import SheetStage, { type Draw, type Slide } from '../components/SheetStage'
+import Metronome from '../components/Metronome'
 import NotesLayer from '../components/NotesLayer'
 import { addNotes, removeNotes, swapNotes, useNotes, type Note, type Shape } from '../lib/notes'
 import { extend, fitted, handleAt, hit, inText, moved, sized, HANDLE, HI_WIDTH, PEN_WIDTH, TEXT_SIZE, type Point, type Tool } from '../lib/draw'
 import { newId } from '../lib/id'
+import { defaultChart, pickedSheets, type Sheet } from '../lib/sheets'
 
 // 뷰어에서 넘겨 보는 곡 하나
-type Entry = { id: string; songId: string; title: string; key: string; memo: string; form: Section[]; charts: Chart[]; sheets: SheetRef[] }
-// 화면에 넘겨 보는 한 쪽: 어느 악보의 몇 번째 쪽인지
-type Sheet = { chart: Chart; index: number }
+type Entry = { id: string; songId: string; title: string; key: string; memo: string; form: Section[]; charts: Chart[]; sheets: SheetRef[]; meter?: string }
 // page가 -1이면 '마지막 쪽' (PDF는 열어 봐야 쪽 수를 압니다)
 type Place = { id: string; page: number }
-
-const startKey = (key: string) => key.split('-')[0]
 
 async function loadSetlist(setlistId: string): Promise<Entry[]> {
   const items = await listItems(setlistId)
@@ -41,6 +39,7 @@ async function loadSetlist(setlistId: string): Promise<Entry[]> {
     form: x.form ?? x.songs.default_form,
     charts: data.filter((c) => c.song_id === x.song_id),
     sheets: x.sheets ?? [],
+    meter: x.songs.meter,
   }))
 }
 
@@ -56,6 +55,7 @@ async function loadSong(songId: string): Promise<Entry[]> {
       form: song.default_form,
       charts,
       sheets: [],
+      meter: song.meter,
     },
   ]
 }
@@ -84,6 +84,7 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
   const [picked, setPicked] = useState<Record<string, string>>({})
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [bars, setBars] = useState(true)
+  const [metro, setMetro] = useState(false)
   // 필기 모드면 고른 도구, 아니면 null
   const [tool, setTool] = useState<Tool | null>(null)
   const [stroke, setStroke] = useState<Stroke | null>(null)
@@ -122,16 +123,10 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
   const chartOf = (entry: Entry): Chart | undefined =>
     entry.charts.find((c) => c.id === picked[entry.id]) ??
     entry.charts.find((c) => !setlistId && c.id === startId) ??
-    entry.charts.find((c) => c.key === entry.key) ??
-    entry.charts.find((c) => startKey(c.key) === startKey(entry.key)) ??
-    entry.charts[0]
+    defaultChart(entry.charts, entry.key)
 
-  // 콘티에서 골라 둔 악보. 그사이 지워진 것은 뺍니다. 하나도 안 남으면 기본대로 보여 줍니다.
-  const chosenSheets = (entry: Entry): Sheet[] =>
-    entry.sheets.flatMap((s) => {
-      const chart = entry.charts.find((c) => c.id === s.c)
-      return chart && (chart.kind === 'pdf' || s.p < chart.pages.length) ? [{ chart, index: s.p }] : []
-    })
+  // 골라 둔 악보가 하나도 안 남으면 기본대로 보여 줍니다.
+  const chosenSheets = (entry: Entry): Sheet[] => pickedSheets(entry.charts, entry.sheets)
   const sheetAt = (entry: Entry, at: number): Sheet | undefined => {
     const picks = chosenSheets(entry)
     if (picks.length > 0) return picks[at]
@@ -425,10 +420,14 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
                     필기
                   </button>
                 )}
+                <button type="button" className="icon-btn" aria-label="메트로놈" aria-pressed={metro} onClick={() => setMetro((m) => !m)}>
+                  <Icon name="metronome" />
+                </button>
                 <span className="keybox hi" aria-label={`연주 키 ${entry.key}`}>
                   {entry.key}
                 </span>
               </div>
+              {metro && <Metronome key={entry.songId} songId={entry.songId} meter={entry.meter} />}
               {entry.form.length > 0 && <FormChips form={entry.form} />}
               {memos.length > 0 && <p className="viewer-memo">{memos.join(' / ')}</p>}
               {entry.charts.length > 1 && chosenSheets(entry).length === 0 && (

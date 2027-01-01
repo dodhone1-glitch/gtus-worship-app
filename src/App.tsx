@@ -15,6 +15,7 @@ import Team from './screens/Team'
 import SetlistScreen from './screens/Setlist'
 import Setlists from './screens/Setlists'
 import SetlistForm from './screens/SetlistForm'
+import SetlistPrint from './screens/SetlistPrint'
 import AddToSetlist from './screens/AddToSetlist'
 import SetlistItemScreen from './screens/SetlistItem'
 import SongForm from './screens/SongForm'
@@ -194,6 +195,8 @@ export default function App() {
     tab = 'setlist'
   } else if (section === 'setlist' && arg === 'new') {
     screen = <SetlistForm me={membership} />
+  } else if (section === 'setlist' && arg && sub === 'print') {
+    screen = <SetlistPrint key={arg} me={membership} setlistId={arg} />
   } else if (section === 'setlist' && arg && sub === 'edit') {
     screen = <SetlistForm key={arg} me={membership} setlistId={arg} />
   } else if (section === 'setlist' && arg && sub === 'add') {

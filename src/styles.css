@@ -294,3 +294,65 @@ h3.label { margin: 4px 0 0; }
 .title-row .text-link { flex: none; white-space: nowrap; }
 
 .center-text { text-align: center; }
+
+/* 메트로놈 */
+.viewer-head .icon-btn[aria-pressed='true'] { background: var(--chip); }
+.metro { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 12px; background: var(--card); }
+.metro-row { display: flex; align-items: center; gap: 4px; }
+.metro-step { width: 44px; height: 44px; flex: none; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); font-size: 20px; }
+.metro-step:disabled { opacity: 0.4; cursor: default; }
+.metro-bpm { min-width: 44px; display: flex; flex-direction: column; align-items: center; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.metro-bpm strong { font-size: 20px; }
+.metro-bpm span { font-size: 11px; color: var(--sub); }
+.metro-row .btn { padding: 0 8px; white-space: nowrap; }
+.metro-play { flex: 1; }
+.metro button { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.metro-beats { display: flex; gap: 4px; }
+.metro-beats span { flex: 1; height: 8px; border-radius: 4px; background: var(--chip); }
+.metro-beats span.on { background: var(--ink); }
+
+/* 콘티 인쇄 */
+.paper { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; background: var(--card); }
+.paper-head { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+.paper-head h1 { font-size: 22px; }
+.paper-head p { color: var(--sub); font-size: 14px; }
+.paper-note, .paper-song p { font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+.paper-memo { color: var(--sub); }
+.paper-songs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.paper-songs li { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+.paper-songs li:last-child { border-bottom: 0; }
+.paper-order { width: 20px; flex: none; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+.paper-song { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.paper-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.paper-key { flex: none; font-size: 18px; font-weight: 700; }
+.paper-key small { font-size: 12px; font-weight: 400; color: var(--sub); }
+.paper-form { gap: 4px; }
+.paper-form .formchip { min-width: 28px; height: 28px; padding: 0 4px; border-radius: 4px; font-size: 13px; }
+
+/* A3 면 배치 */
+.faces, .leaves { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.face { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); text-align: left; }
+.face[aria-pressed='true'] { border-color: var(--pen); box-shadow: 0 0 0 2px var(--pen); }
+.face-name { font-size: 14px; font-weight: 700; }
+.face img { display: block; width: 100%; aspect-ratio: 420 / 297; border: 1px solid var(--line); }
+.face-empty { display: flex; align-items: center; justify-content: center; aspect-ratio: 420 / 297; border: 1px dashed var(--line); color: var(--sub); font-size: 13px; }
+.leaf { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); text-align: left; }
+.leaf[aria-pressed='true'] { border-color: var(--pen); background: var(--pen); color: #fff; }
+.leaf:disabled { opacity: 0.5; cursor: default; }
+.leaf-name { min-width: 0; font-size: 14px; font-weight: 600; }
+.leaf-at { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+@page { margin: 12mm; }
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { background: #fff; }
+  .no-print, .tabbar { display: none !important; }
+  /* 업데이트·오프라인 알림은 종이에 넣지 않습니다. */
+  #root > :not(.app) { display: none !important; }
+  .app { max-width: none; min-height: 0; }
+  .screen { padding: 0; }
+  /* 여러 쪽일 때 Safari가 flex 안을 잘 나누지 못할 수 있습니다. */
+  .app, .screen, .paper, .paper-songs { display: block; }
+  .paper > * + * { margin-top: 12px; }
+  .paper { padding: 0; border-radius: 0; }
+}

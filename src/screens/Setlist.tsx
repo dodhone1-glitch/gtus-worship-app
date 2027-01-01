@@ -232,9 +232,16 @@ export default function SetlistScreen({ me, setlistId }: { me: Membership; setli
               </div>
             </>
           )}
-          <button type="button" className="btn ghost" onClick={share}>
-            {shared ? '복사했어요' : '콘티 공유'}
-          </button>
+          <div className="btn-row">
+            <button type="button" className="btn ghost" onClick={share}>
+              {shared ? '복사했어요' : '콘티 공유'}
+            </button>
+            {loaded.items.length > 0 && (
+              <button type="button" className="btn ghost" onClick={() => go(`/setlist/${setlist.id}/print`)}>
+                인쇄·PDF
+              </button>
+            )}
+          </div>
         </>
       )}
     </main>
