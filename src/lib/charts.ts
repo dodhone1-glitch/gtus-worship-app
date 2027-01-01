@@ -19,20 +19,33 @@ export async function uploadDraft(
   const sb = db()
   const isPdf = draft.kind === 'pdf'
   const pages: string[] = []
-  for (const file of draft.files) {
-    onFileStart()
-    const body = isPdf ? file : await shrinkImage(file)
-    const path = `${teamId}/${songId}/${crypto.randomUUID()}.${isPdf ? 'pdf' : 'jpg'}`
-    const { error } = await sb.storage
-      .from('charts')
-      .upload(path, body, { contentType: isPdf ? 'application/pdf' : 'image/jpeg' })
-    if (error) throw error
-    pages.push(path)
+  // 목록에 올리지 못한 파일은 치웁니다. 치우지 못해도 화면에는 보이지 않습니다.
+  const discard = () => (pages.length > 0 ? sb.storage.from('charts').remove(pages).catch(() => undefined) : undefined)
+  try {
+    for (const file of draft.files) {
+      onFileStart()
+      // 서버는 보내는 파일 자체의 종류를 봅니다. PDF는 휴대폰이 종류를 비워 두는 일이 있어 다시 붙입니다.
+      const body = isPdf ? new Blob([file], { type: 'application/pdf' }) : await shrinkImage(file)
+      if (!isPdf && body.type !== 'image/jpeg') throw new Error('이 사진은 형식을 바꾸지 못했어요. 화면을 캡처하거나 JPG로 바꿔 올려 주세요.')
+      const path = `${teamId}/${songId}/${crypto.randomUUID()}.${isPdf ? 'pdf' : 'jpg'}`
+      const { error } = await sb.storage
+        .from('charts')
+        .upload(path, body, { contentType: isPdf ? 'application/pdf' : 'image/jpeg' })
+      if (error) throw error
+      pages.push(path)
+    }
+  } catch (e) {
+    await discard()
+    throw e
   }
   const { error } = await sb
     .from('charts')
     .insert({ song_id: songId, team_id: teamId, key: draft.key, kind: draft.kind, pages })
-  if (error) throw error
+  if (error) {
+    // 서버가 거절한 것이 분명할 때만 치웁니다. 답만 못 받은 것이면 목록에 올라갔을 수 있습니다.
+    if (error.code) await discard()
+    throw error
+  }
 }
 
 // 화면을 옮긴 직후 한 번만 보여 줄 안내 문구
@@ -97,10 +110,13 @@ export async function loadCharts(songId: string): Promise<SongCharts> {
   return { charts, urls }
 }
 
+// 목록을 먼저 지웁니다. 중간에 실패해도 열 수 없는 악보가 목록에 남지 않습니다.
 export async function deleteChart(chart: Chart): Promise<void> {
   const sb = db()
-  const { error: fileError } = await sb.storage.from('charts').remove(chart.pages)
-  if (fileError) throw fileError
-  const { error: rowError } = await sb.from('charts').delete().eq('id', chart.id)
+  const { data, error: rowError } = await sb.from('charts').delete().eq('id', chart.id).select('id')
   if (rowError) throw rowError
+  // 이미 지워졌거나 지울 수 없으면 파일은 건드리지 않습니다.
+  if (data.length === 0) throw new Error('setlist changed')
+  // 파일이 남아도 보이지 않고 저장 공간만 차지하므로, 실패를 알리지 않습니다.
+  await sb.storage.from('charts').remove(chart.pages).catch(() => undefined)
 }

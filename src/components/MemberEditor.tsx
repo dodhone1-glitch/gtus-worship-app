@@ -74,7 +74,7 @@ export default function MemberEditor({ teamId, member, onDone, onHandedOver }: P
           <p className="hint">
             {confirm === 'leader'
               ? `${member.name}에게 넘기면 나는 팀원이 돼요. 되돌리려면 새 리더가 다시 넘겨야 해요.`
-              : `${member.name}: 내보내도 초대 링크를 알면 다시 들어올 수 있어요.`}
+              : `${member.name}: 내보내도 지금 초대 링크를 알면 다시 들어올 수 있어요. 막으려면 내보낸 뒤 초대 링크를 새로 만들어 주세요.`}
           </p>
           <div className="btn-row">
             <button type="button" className="btn ghost" onClick={() => setConfirm('')}>

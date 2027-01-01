@@ -644,3 +644,55 @@ $$;
 
 revoke execute on function public.release_empty_account() from public, anon;
 grant execute on function public.release_empty_account() to authenticated;
+
+-- ───────── 보안 보강 ─────────
+-- 이 앱은 한 교회의 한 팀용입니다. 주소를 아는 누구나 팀을 만들어 저장 공간을 쓰지 못하게, 팀은 하나만 만듭니다.
+create or replace function public.create_team(team_name text, my_name text, my_parts text[])
+returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  new_id uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  lock table teams in exclusive mode;
+  if exists (select 1 from teams) then
+    raise exception 'team exists';
+  end if;
+  insert into teams (name, created_by)
+  values (trim(team_name), auth.uid())
+  returning id into new_id;
+  insert into team_members (team_id, user_id, name, parts, role)
+  values (new_id, auth.uid(), trim(my_name), coalesce(my_parts, '{}'), 'leader');
+  return new_id;
+end;
+$$;
+
+-- 악보 파일은 앱이 올리는 두 가지 종류만, 20MB까지 받습니다.
+update storage.buckets
+set file_size_limit = 20971520, allowed_mime_types = array['image/jpeg', 'application/pdf']
+where id = 'charts';
+
+-- 행 단위 권한 규칙이 걸러 주지 않는 권한(표 비우기 등)은 거둡니다.
+revoke truncate, references, trigger on all tables in schema public from anon, authenticated;
+alter default privileges in schema public revoke truncate, references, trigger on tables from anon, authenticated;
+
+-- 리더도 팀의 이름만 직접 고칩니다. 초대 코드는 아래 함수로만 새로 만듭니다.
+revoke update on public.teams from authenticated, anon;
+grant update (name) on public.teams to authenticated;
+
+-- 초대 링크 새로 만들기. 전에 보낸 링크와 코드는 더는 통하지 않습니다.
+create function public.reset_invite_code(t uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare code text := substr(replace(gen_random_uuid()::text, '-', ''), 1, 10);
+begin
+  if not is_team_leader(t) then
+    raise exception 'permission denied';
+  end if;
+  update teams set invite_code = code where id = t;
+  return code;
+end;
+$$;
+revoke execute on function public.reset_invite_code(uuid) from public, anon;
+grant execute on function public.reset_invite_code(uuid) to authenticated;

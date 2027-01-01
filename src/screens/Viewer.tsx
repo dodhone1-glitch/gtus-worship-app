@@ -425,7 +425,7 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
 
   return (
     <div className="viewer">
-      <div className={tool ? 'fold writing' : bars ? 'fold' : 'fold shut'}>
+      <div className={tool ? 'fold fold-top writing' : bars ? 'fold fold-top' : 'fold fold-top shut'}>
         <div>
             <header className="viewer-top">
               <div className="viewer-head">
@@ -591,7 +591,7 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
         </div>
       )}
 
-      <div className={bars && !tool ? 'fold' : 'fold shut'}>
+      <div className={bars && !tool ? 'fold fold-foot' : 'fold fold-foot shut'}>
         <div>
             <footer className="viewer-foot">
               <button type="button" className="viewer-song" disabled={!prevPlace} onClick={() => turnPage(-1)}>

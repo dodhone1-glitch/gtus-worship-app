@@ -74,6 +74,8 @@ export default function AddSong({ me, songId }: { me: Membership; songId?: strin
       setSaved(await loadCharts(songId))
     } catch (e) {
       setChartError(errorText(e))
+      setConfirm('')
+      await loadCharts(songId).then(setSaved, () => undefined)
     }
   }
 

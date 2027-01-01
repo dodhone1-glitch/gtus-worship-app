@@ -302,6 +302,34 @@ h3.label { margin: 4px 0 0; }
   .fold { transition: grid-template-rows 0.22s ease-out, opacity 0.22s ease-out, visibility 0.22s; }
 }
 
+/* 가로로 든 휴대폰은 높이가 모자라, 위아래 막대를 악보 양옆으로 옮겨 악보가 화면 높이를 다 쓰게 합니다.
+   min-width는 세로 화면에서 키보드가 올라와 낮아진 때를 거릅니다. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
+  .viewer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); }
+  .viewer > .fold-top { grid-column: 1; grid-row: 1 / -1; min-height: 0; grid-template-rows: minmax(0, 1fr); width: calc(232px + env(safe-area-inset-left)); }
+  .viewer > .note-input { grid-column: 2; grid-row: 1; }
+  .viewer > .stage { grid-column: 2; grid-row: 2; }
+  .viewer > .fold-foot, .viewer > .draw-bar { grid-column: 3; grid-row: 1 / -1; min-height: 0; }
+  /* 접은 막대는 자리를 남기지 않고, 필기할 때는 왼쪽을 비워 악보를 넓힙니다. */
+  .viewer > .fold.shut, .viewer > .fold.writing { display: none; }
+  .viewer .fold-top > div, .viewer .fold-foot > div { display: flex; flex-direction: column; }
+  .viewer-top { flex: 1; min-height: 0; overflow-y: auto; padding-right: 12px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .viewer-top > * { flex: none; }
+  .viewer-head { flex-wrap: wrap; row-gap: 8px; column-gap: 4px; }
+  .viewer-head .viewer-write { padding: 0 8px; }
+  .viewer-head .keybox { margin-left: auto; }
+  .viewer-title { order: 1; flex: none; width: 100%; font-size: 16px; }
+  .viewer-top .formchips { max-height: none; overflow: visible; }
+  .viewer-memo { display: block; overflow: visible; }
+  .viewer-chart { width: 100%; }
+  .metro-row { flex-wrap: wrap; }
+  .viewer-foot { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; width: calc(112px + env(safe-area-inset-right)); padding-left: 8px; }
+  .viewer-foot .viewer-song { flex: none; width: 100%; }
+  .viewer-foot .viewer-count { min-width: 0; text-align: center; }
+  .draw-bar { width: calc(320px + env(safe-area-inset-right)); overflow-y: auto; justify-content: safe center; }
+  .draw-bar > * { flex: none; }
+}
+
 .title-row .text-link { flex: none; white-space: nowrap; }
 
 .center-text { text-align: center; }

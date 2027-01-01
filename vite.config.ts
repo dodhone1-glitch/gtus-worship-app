@@ -33,8 +33,24 @@ function precache(): Plugin {
   }
 }
 
+// 배포본에는 이 앱의 코드만 실행되게 합니다. 개발 서버는 문서 안에 코드를 끼워 넣어서 뺍니다.
+const CSP = [
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  'frame-src https://www.youtube-nocookie.com',
+].join('; ')
+function csp(): Plugin {
+  return {
+    name: 'csp',
+    apply: 'build',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' }],
+  }
+}
+
 // base를 상대 경로로 두어 GitHub Pages의 하위 주소(/저장소이름/)에서도 그대로 동작합니다.
 export default defineConfig({
   base: './',
-  plugins: [react(), precache()],
+  plugins: [react(), csp(), precache()],
 })

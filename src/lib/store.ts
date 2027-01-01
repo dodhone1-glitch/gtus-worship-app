@@ -88,3 +88,24 @@ export async function update<T>(name: Name, key: string, change: (value: T | und
     return undefined
   }
 }
+
+// 팀에서 빠지면 저장해 둔 악보와 목록을 지웁니다. 필기와 '내 정보'는 남깁니다.
+export async function forgetTeam(): Promise<void> {
+  try {
+    await use(
+      (db) =>
+        new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(['files', 'data'], 'readwrite')
+          tx.objectStore('files').clear()
+          const data = tx.objectStore('data')
+          const req = data.getAllKeys()
+          req.onsuccess = () =>
+            req.result.filter((k) => k !== 'me' && !String(k).startsWith('notes:')).forEach((k) => data.delete(k))
+          tx.oncomplete = () => resolve()
+          tx.onerror = tx.onabort = () => reject(tx.error)
+        }),
+    )
+  } catch {
+    /* 저장이 막힌 환경에는 지울 것도 없습니다 */
+  }
+}

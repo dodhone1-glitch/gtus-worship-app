@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { db, errorText } from '../lib/supabase'
 import { go } from '../lib/route'
 import { dateLabel, listSetlists, mustChange, today, type Setlist } from '../lib/setlists'
@@ -13,6 +13,10 @@ function nextSunday(): string {
   return date.toISOString().slice(0, 10)
 }
 
+type Values = { service_date: string; title: string; note: string }
+const FIELDS = ['service_date', 'title', 'note'] as const
+const LABELS = { service_date: '날짜', title: '예배 이름', note: '전체 메모' }
+
 export default function SetlistForm({ me, setlistId }: { me: Membership; setlistId?: string }) {
   const [list, setList] = useState<Setlist[] | null>(null)
   const [date, setDate] = useState(nextSunday)
@@ -24,6 +28,8 @@ export default function SetlistForm({ me, setlistId }: { me: Membership; setlist
   const [error, setError] = useState('')
   // 수정 화면은 기존 값을 읽기 전에 저장하면 기본값으로 덮이므로 막습니다.
   const [ready, setReady] = useState(!setlistId)
+  // 화면에 불러온 값. 바꾼 칸만 저장하고, 그 칸을 그사이 다른 사람이 바꿨으면 덮지 않습니다.
+  const before = useRef<Values | null>(null)
 
   useEffect(() => {
     listSetlists(me.teamId)
@@ -31,6 +37,7 @@ export default function SetlistForm({ me, setlistId }: { me: Membership; setlist
         setList(rows)
         const mine = rows.find((s) => s.id === setlistId)
         if (mine) {
+          before.current = { service_date: mine.service_date, title: mine.title, note: mine.note }
           setDate(mine.service_date)
           setTitle(mine.title)
           setNote(mine.note)
@@ -71,7 +78,18 @@ export default function SetlistForm({ me, setlistId }: { me: Membership; setlist
       const sb = db()
       let id = setlistId
       if (id) {
-        mustChange(await sb.from('setlists').update(values).eq('id', id).select('id'))
+        const base = before.current!
+        const changed = FIELDS.filter((f) => values[f] !== base[f])
+        if (changed.length > 0) {
+          let query = sb.from('setlists').update(Object.fromEntries(changed.map((f) => [f, values[f]]))).eq('id', id)
+          for (const f of changed) query = query.eq(f, base[f])
+          const { data, error: updateError } = await query.select('id')
+          if (updateError) throw updateError
+          if (data.length === 0) {
+            await reconcile(id, base, values)
+            return
+          }
+        }
       } else if (source) {
         const { data, error: copyError } = await sb.rpc('copy_setlist', {
           source,
@@ -95,6 +113,30 @@ export default function SetlistForm({ me, setlistId }: { me: Membership; setlist
       setError(errorText(err))
       setBusy(false)
     }
+  }
+
+  // 저장이 거절되면 지금 서버 값을 다시 읽습니다. 적던 내용은 남기고, 손대지 않은 칸만 새 값으로 바꿉니다.
+  async function reconcile(id: string, base: Values, mine: Values) {
+    const { data, error: readError } = await db()
+      .from('setlists')
+      .select('service_date, title, note')
+      .eq('id', id)
+      .maybeSingle()
+    if (readError) throw readError
+    if (!data) throw new Error('setlist changed')
+    const now = data as Values
+    const clash = FIELDS.filter((f) => mine[f] !== base[f] && now[f] !== base[f] && now[f] !== mine[f])
+    // 겹친 칸이 없는데 거절됐다면 권한이 없어진 것입니다.
+    if (clash.length === 0 && FIELDS.every((f) => now[f] === base[f])) throw new Error('permission denied')
+    const set = { service_date: setDate, title: setTitle, note: setNote }
+    for (const f of FIELDS) if (mine[f] === base[f]) set[f](now[f])
+    before.current = now
+    setError(
+      clash.length > 0
+        ? `그사이 다른 사람이 바꾼 칸이 있어요. ${clash.map((f) => `${LABELS[f]}: ‘${now[f] || '비움'}’`).join(', ')}. 적은 내용은 그대로이고, 다시 저장하면 내 내용으로 바뀌어요.`
+        : '그사이 다른 사람이 다른 칸을 바꿨어요. 다시 저장해 주세요.',
+    )
+    setBusy(false)
   }
 
   async function remove() {

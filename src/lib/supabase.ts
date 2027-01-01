@@ -45,6 +45,9 @@ export function errorText(e: unknown): string {
   }
   if (/manual linking is disabled/i.test(raw)) return '지금은 카카오 연결을 할 수 없어요. 리더에게 알려 주세요.'
   if (/account in use/i.test(raw)) return '이 계정에는 전에 남긴 내용이 있어요. 화면을 새로 열고 ‘처음 참여해요’를 눌러 다시 참여해 주세요.'
+  if (/team exists/i.test(raw)) return '이미 만든 팀이 있어요. 리더에게 초대 링크를 받아 참여해 주세요.'
+  if (/mime type .* is not supported/i.test(raw)) return '올릴 수 없는 파일 형식이에요. JPG 사진이나 PDF를 골라 주세요.'
+  if (/exceeded the maximum allowed size/i.test(raw)) return '파일이 너무 커요. 20MB까지 올릴 수 있어요.'
   if (/invalid invite code/i.test(raw)) return '초대 코드가 맞지 않아요. 링크를 다시 확인해 주세요.'
   if (/failed to fetch|networkerror|load failed/i.test(raw)) {
     return '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'

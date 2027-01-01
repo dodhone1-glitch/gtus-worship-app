@@ -18,8 +18,12 @@ export default function Team({ me, onChanged }: { me: Membership; onChanged: () 
   const [saving, setSaving] = useState(false)
   // 리더가 펼쳐 고치는 팀원
   const [openId, setOpenId] = useState('')
+  const [renew, setRenew] = useState<'' | 'confirm' | 'busy' | 'done'>('')
 
-  const inviteUrl = `${window.location.origin}${window.location.pathname}#/join/${me.inviteCode}`
+  // 새로 만든 직후에는 저장해 둔 '내 정보'가 옛 코드일 수 있어, 서버가 돌려준 코드를 씁니다.
+  const [newCode, setNewCode] = useState('')
+  const inviteCode = newCode || me.inviteCode
+  const inviteUrl = `${window.location.origin}${window.location.pathname}#/join/${inviteCode}`
 
   async function loadMembers() {
     const { data, error: queryError } = await db()
@@ -52,6 +56,23 @@ export default function Team({ me, onChanged }: { me: Membership; onChanged: () 
       setCopied(true)
     } catch {
       setError('링크를 복사하지 못했어요. 아래 주소를 길게 눌러 복사해 주세요.')
+    }
+  }
+
+  // 내보낸 사람이나 팀 밖으로 전해진 링크가 더는 통하지 않게 합니다.
+  async function renewLink() {
+    setRenew('busy')
+    setError('')
+    try {
+      const { data, error: rpcError } = await db().rpc('reset_invite_code', { t: me.teamId })
+      if (rpcError) throw rpcError
+      setNewCode(data as string)
+      setCopied(false)
+      setRenew('done')
+      void onChanged().catch(() => undefined)
+    } catch (err) {
+      setError(errorText(err))
+      setRenew('')
     }
   }
 
@@ -136,6 +157,26 @@ export default function Team({ me, onChanged }: { me: Membership; onChanged: () 
           </button>
         </div>
         <p className="invite-url">{inviteUrl}</p>
+        {me.role === 'leader' &&
+          (renew === 'confirm' || renew === 'busy' ? (
+            <>
+              <p className="hint">지금 링크와 코드는 못 쓰게 돼요. 이미 들어온 팀원은 그대로예요.</p>
+              <div className="btn-row">
+                <button type="button" className="btn ghost" disabled={renew === 'busy'} onClick={() => setRenew('')}>
+                  취소
+                </button>
+                <button type="button" className="btn grow" disabled={renew === 'busy'} onClick={renewLink}>
+                  새로 만들기
+                </button>
+              </div>
+            </>
+          ) : renew === 'done' ? (
+            <p className="hint" role="status">새 링크를 만들었어요. 팀원을 부를 때는 이 링크를 보내 주세요.</p>
+          ) : (
+            <button type="button" className="text-link" onClick={() => setRenew('confirm')}>
+              초대 링크 새로 만들기
+            </button>
+          ))}
       </section>
 
       <section className="stack-sm">
@@ -189,7 +230,7 @@ export default function Team({ me, onChanged }: { me: Membership; onChanged: () 
 
       <KakaoCard />
 
-      <HomeAppCard role={me.role} code={me.inviteCode} />
+      <HomeAppCard role={me.role} code={inviteCode} />
     </main>
   )
 }

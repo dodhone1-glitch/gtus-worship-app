@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { db, errorText, loadClient } from './lib/supabase'
 import { go, useRoute } from './lib/route'
 import { cached, isOfflineError, useFresh } from './lib/offline'
+import { forgetTeam } from './lib/store'
 import type { Membership, Role } from './lib/types'
 import { Notice, TabBar } from './components/ui'
 import Join from './screens/Join'
@@ -49,7 +50,11 @@ async function fetchMembership(): Promise<Membership | null> {
   if (queryError) throw queryError
   const row = (data as unknown as MemberRow[])[0]
   const team = row && (Array.isArray(row.teams) ? row.teams[0] : row.teams)
-  if (!row || !team) return null
+  // 로그인은 그대로인데 서버가 '팀 없음'이라고 답하면, 내보내졌거나 나간 것입니다.
+  if (!row || !team) {
+    await forgetTeam()
+    return null
+  }
   return {
     teamId: row.team_id,
     teamName: team.name,
