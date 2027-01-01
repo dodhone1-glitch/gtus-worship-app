@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import type { Shape } from '../lib/notes'
 import { handleAt, textBox, HANDLE } from '../lib/draw'
+import { safeColor } from '../lib/colors'
 
 // 쪽 너비를 1000으로 둔 좌표에 그립니다.
 const U = 1000
@@ -16,14 +17,16 @@ function path(p: number[]): string {
 // 저장된 획은 바뀌지 않으므로, 새 획을 그리는 동안 다시 계산하지 않습니다.
 const Mark = memo(function Mark({ s, team }: { s: Shape; team: boolean }) {
   const name = team ? 'team' : undefined
+  // 고른 색이 없으면 CSS의 기본색을 씁니다.
+  const color = safeColor(s.c)
   if (s.t === 'text') {
     return (
-      <text className={name} x={s.x * U} y={s.y * U} fontSize={s.s * U}>
+      <text className={name} style={{ fill: color }} x={s.x * U} y={s.y * U} fontSize={s.s * U}>
         {s.v}
       </text>
     )
   }
-  return <path className={name} d={path(s.p)} strokeWidth={s.w * U} />
+  return <path className={name} style={{ stroke: color }} d={path(s.p)} strokeWidth={s.w * U} />
 })
 
 // 고른 글자의 테두리와 크기 조절 손잡이

@@ -1,6 +1,7 @@
 // 악보를 A3 가로 면에 배치하고, 면을 그림으로 그려 PDF 파일로 묶습니다.
 // 휴대폰의 인쇄 창은 용지와 방향을 마음대로 정하지 못해서 파일을 직접 만듭니다.
 import { formKind } from '../components/ui'
+import { safeColor } from './colors'
 import type { Section } from './form'
 import type { Shape } from './notes'
 
@@ -12,8 +13,8 @@ export const PER_FACE = 2
 export const MAX_PER_FACE = 3
 
 // 한 곡의 머리글: 같은 곡의 악보가 나란히 있으면 한 번만 씁니다.
-export type SongHead = { itemId: string; no: number; title: string; key: string; originalKey: string; form: Section[]; memo: string; credit: string }
-export type Placed = { head: SongHead; page: number; pages: number; image: HTMLImageElement; notes: Shape[] }
+export type SongHead = { itemId: string; no: number; title: string; form: Section[]; memo: string; credit: string }
+export type Placed = { head: SongHead; image: HTMLImageElement; notes: Shape[] }
 
 // 기본 배치: 콘티 순서대로 한 면에 2장. 2장 넘는 곡이 걸리면 3장까지 담아 곡이 덜 갈라지게 합니다.
 export function autoFaces(leaves: { id: string; itemId: string }[]): string[][] {
@@ -60,6 +61,7 @@ const HAND = "'Nanum Pen Script', cursive"
 const INK = '#17233f'
 const SUB = '#566079'
 const PEN = '#2b4bd8'
+const MARKER = '#a9bbfa'
 const CHIPS = { verse: '#ffffff', chorus: '#ffe14a', pre: '#fff6c2', post: '#fff6c2', bridge: INK, etc: '#e3e7ef' }
 
 // 글꼴을 받아 두어야 그림에 같은 글씨가 나옵니다. 못 받으면 기기 글꼴로 그립니다.
@@ -128,17 +130,10 @@ function chips(g: CanvasRenderingContext2D, form: Section[], x: number, y: numbe
 
 const HEAD_H = 30 * MM
 
-function head(g: CanvasRenderingContext2D, song: SongHead, part: string, x: number, y: number, width: number) {
+function head(g: CanvasRenderingContext2D, song: SongHead, x: number, y: number, width: number) {
   g.fillStyle = INK
   g.font = `700 ${5.5 * MM}px ${FONT}`
-  const key = `${song.key}키${song.key !== song.originalKey ? ` (원키 ${song.originalKey})` : ''}`
-  const keyWidth = g.measureText(key).width
-  g.textAlign = 'right'
-  g.fillText(key, x + width, y + 5.5 * MM)
-  g.textAlign = 'left'
-  // 제목이 길어도 쪽 번호는 남깁니다.
-  const room = width - keyWidth - 4 * MM - g.measureText(part).width
-  g.fillText(`${clip(g, `${song.no}. ${song.title}`, room)}${part}`, x, y + 5.5 * MM)
+  g.fillText(clip(g, `${song.no}. ${song.title}`, width), x, y + 5.5 * MM)
   chips(g, song.form, x, y + 8 * MM, width)
   const memos = [song.memo, ...song.form.map((s, i) => (s.memo ? `${i + 1}. ${s.t} ${s.memo}` : ''))]
   g.fillStyle = SUB
@@ -160,7 +155,7 @@ function wrap(g: CanvasRenderingContext2D, text: string, width: number): [string
   return [text.slice(0, end), text.slice(end).trim()]
 }
 
-// 팀 필기(파랑). 좌표는 쪽 너비를 1000으로 둔 값이고, 악보를 좁히면 필기도 같이 좁아집니다.
+// 팀 필기(색을 안 골랐으면 파랑). 좌표는 쪽 너비를 1000으로 둔 값이고, 악보를 좁히면 필기도 같이 좁아집니다.
 function draw(g: CanvasRenderingContext2D, notes: Shape[], x: number, y: number, w: number, h: number, ratio: number) {
   g.save()
   g.beginPath()
@@ -176,12 +171,12 @@ function draw(g: CanvasRenderingContext2D, notes: Shape[], x: number, y: number,
     for (const s of notes) {
       if ((s.t === 'hi') !== marker) continue
       if (s.t === 'text') {
-        g.fillStyle = PEN
+        g.fillStyle = safeColor(s.c) ?? PEN
         g.font = `${s.s * 1000}px ${HAND}`
         g.fillText(s.v, s.x * 1000, s.y * 1000)
         continue
       }
-      g.strokeStyle = marker ? '#a9bbfa' : PEN
+      g.strokeStyle = safeColor(s.c) ?? (marker ? MARKER : PEN)
       g.lineWidth = s.w * 1000
       g.beginPath()
       g.moveTo(s.p[0] * 1000, s.p[1] * 1000)
@@ -194,7 +189,7 @@ function draw(g: CanvasRenderingContext2D, notes: Shape[], x: number, y: number,
 }
 
 // 한 면을 그립니다.
-export function drawFace(canvas: HTMLCanvasElement, sheets: Placed[], title: string, page: string) {
+export function drawFace(canvas: HTMLCanvasElement, sheets: Placed[]) {
   canvas.width = FACE_W
   canvas.height = FACE_H
   const g = canvas.getContext('2d')!
@@ -202,14 +197,7 @@ export function drawFace(canvas: HTMLCanvasElement, sheets: Placed[], title: str
   g.fillRect(0, 0, FACE_W, FACE_H)
   const edge = 8 * MM
   const gap = 5 * MM
-  g.fillStyle = SUB
-  g.font = `500 ${3.4 * MM}px ${FONT}`
-  g.textAlign = 'right'
-  g.fillText(page, FACE_W - edge, edge + 2.5 * MM)
-  g.textAlign = 'left'
-  g.fillText(clip(g, title.replace(/\s+/g, ' '), FACE_W - edge * 2 - 30 * MM), edge, edge + 2.5 * MM)
-
-  const top = edge + 5 * MM
+  const top = edge
   const imageTop = top + HEAD_H
   const height = FACE_H - edge - imageTop
   const room = FACE_W - edge * 2 - gap * (sheets.length - 1)
@@ -230,9 +218,7 @@ export function drawFace(canvas: HTMLCanvasElement, sheets: Placed[], title: str
     while (end < sheets.length && sheets[end].head.itemId === first.head.itemId) end++
     const group = sheets.slice(i, end)
     const width = widths.slice(i, end).reduce((a, b) => a + b, 0) + gap * (group.length - 1)
-    // 곡의 악보가 여러 면에 나뉘면 몇 쪽인지 적습니다.
-    const part = group.length < first.pages ? ` (${group.map((s) => s.page).join(', ')}/${first.pages}쪽)` : ''
-    head(g, first.head, part, x, top, width)
+    head(g, first.head, x, top, width)
     group.forEach((s, n) => {
       const w = widths[i + n]
       g.drawImage(s.image, x, imageTop, w, h)

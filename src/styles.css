@@ -263,6 +263,17 @@ h3.label { margin: 4px 0 0; }
 .notes .pick rect { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
 .notes .pick circle { fill: var(--card); stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .draw-btn.layer { gap: 8px; }
+.swatches { justify-content: space-between; gap: 4px; }
+.swatch { position: relative; width: 44px; height: 44px; flex: 0 1 44px; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 1.5px solid transparent; border-radius: 12px; background: none; cursor: pointer; }
+.swatch span:first-child { width: 28px; height: 28px; border: 1px solid rgba(23, 35, 63, 0.25); border-radius: 50%; }
+.swatch[aria-pressed='true'], .swatch.on { border-color: var(--ink); background: var(--card); }
+.swatch .any { background: conic-gradient(#e11d48, #facc15, #22c55e, #3b82f6, #a855f7, #e11d48); }
+.swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.swatch:has(input:focus-visible) { outline: 3px solid var(--pen); }
+/* 키가 작은 화면에서 필기할 때는 송폼과 메모를 접어 악보 자리를 남깁니다. */
+@media (max-height: 740px) {
+  .writing .viewer-top .formchips, .writing .viewer-memo { display: none; }
+}
 .draw-btn.layer .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--red); }
 .draw-btn.layer.team .dot { background: var(--pen); }
 .draw-btn.layer[aria-pressed='true'] .dot { box-shadow: 0 0 0 2px #fff; }

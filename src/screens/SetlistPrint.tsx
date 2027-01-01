@@ -75,7 +75,6 @@ export default function SetlistPrint({ me, setlistId }: { me: Membership; setlis
             <PrintSheets
               userId={me.userId}
               items={loaded.items}
-              title={[date, me.teamName, loaded.setlist.title, loaded.setlist.note].filter(Boolean).join(' · ')}
               fileName={`콘티-${loaded.setlist.service_date}.pdf`}
               manual={manual}
               setManual={setManual}

@@ -4,9 +4,10 @@ import { read, update } from './store'
 import { newId } from './id'
 
 // 좌표는 쪽 너비를 1로 둔 비율이라 화면 크기가 달라도 같은 자리에 보입니다.
+// c는 고른 색(#rrggbb). 없으면 내 필기는 빨강, 팀 필기는 파랑입니다.
 export type Shape =
-  | { t: 'pen' | 'hi'; w: number; p: number[] }
-  | { t: 'text'; x: number; y: number; s: number; v: string }
+  | { t: 'pen' | 'hi'; w: number; p: number[]; c?: string }
+  | { t: 'text'; x: number; y: number; s: number; v: string; c?: string }
 // shared면 팀 필기(파란 펜), 아니면 내 필기(빨간 펜)
 export type Note = { id: string; chart_id: string; team_id: string; page: number; data: Shape; shared: boolean }
 

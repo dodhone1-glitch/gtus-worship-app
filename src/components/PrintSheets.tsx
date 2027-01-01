@@ -77,8 +77,6 @@ async function collect(items: SetlistItem[], gone: () => boolean): Promise<Found
       itemId: item.id,
       no: i + 1,
       title: item.songs.title,
-      key: item.key,
-      originalKey: item.songs.original_key,
       form: item.form ?? item.songs.default_form,
       memo: item.memo,
       credit: item.songs.credit ?? '',
@@ -120,14 +118,12 @@ type Face = { sig: string; blob: Blob; url: string }
 export default function PrintSheets({
   userId,
   items,
-  title,
   fileName,
   manual,
   setManual,
 }: {
   userId: string
   items: SetlistItem[]
-  title: string
   fileName: string
   // 직접 고른 배치. null이면 자동 배치를 씁니다.
   manual: string[][] | null
@@ -219,11 +215,10 @@ export default function PrintSheets({
   const at = Math.min(active, Math.max(0, layout.length - 1))
   const number = (face: number) => layout.slice(0, face).filter((f) => f.length > 0).length + 1
 
-  const plans = filled.map((face, i) => {
+  const plans = filled.map((face) => {
     const sheets = face.map((id) => byId.get(id)!)
-    const page = `${i + 1} / ${filled.length}`
-    const sig = JSON.stringify([title, page, sheets.map((x) => [x.id, x.head, x.pages, images[x.id]!.id, teamNotes(x)])])
-    return { sheets, page, sig }
+    const sig = JSON.stringify(sheets.map((x) => [x.id, x.head, images[x.id]!.id, teamNotes(x)]))
+    return { sheets, sig }
   })
   const sig = JSON.stringify(plans.map((p) => p.sig))
   const ready = loaded && drawnSig === sig
@@ -234,7 +229,7 @@ export default function PrintSheets({
     let gone = false
     const run = async () => {
       const words = plans.flatMap((p) => p.sheets.flatMap((s) => teamNotes(s).flatMap((n) => (n.t === 'text' ? [n.v] : []))))
-      await loadFonts(title + '키 원키 쪽 (),./…·0123456789' + plans.map((p) => p.sheets.map((s) => JSON.stringify(s.head)).join('')).join(''), words.join(''))
+      await loadFonts('(),./…·0123456789' + plans.map((p) => p.sheets.map((s) => JSON.stringify(s.head)).join('')).join(''), words.join(''))
       const canvas = document.createElement('canvas')
       const small = document.createElement('canvas')
       const next: Face[] = []
@@ -246,10 +241,10 @@ export default function PrintSheets({
             const placed = []
             for (const s of plan.sheets) {
               const image = await readImage(images[s.id]!.blob)
-              placed.push({ head: s.head, page: s.page, pages: s.pages, image, notes: teamNotes(s) })
+              placed.push({ head: s.head, image, notes: teamNotes(s) })
             }
             if (gone) return
-            drawFace(canvas, placed, title, plan.page)
+            drawFace(canvas, placed)
             const blob = await toJpeg(canvas)
             small.width = PREVIEW_WIDTH
             small.height = Math.round((PREVIEW_WIDTH * canvas.height) / canvas.width)

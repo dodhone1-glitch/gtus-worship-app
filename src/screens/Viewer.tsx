@@ -15,10 +15,12 @@ import { chartLabel } from '../components/ChartList'
 import SheetPage from '../components/SheetPage'
 import SheetStage, { type Draw, type Slide } from '../components/SheetStage'
 import Metronome from '../components/Metronome'
+import ColorRow from '../components/ColorRow'
 import NotesLayer from '../components/NotesLayer'
 import { addNotes, removeNotes, swapNotes, useNotes, type Note, type Shape } from '../lib/notes'
 import { extend, fitted, handleAt, hit, inText, moved, sized, HANDLE, HI_WIDTH, PEN_WIDTH, TEXT_SIZE, type Point, type Tool } from '../lib/draw'
 import { newId } from '../lib/id'
+import { defaultColor, keepColors, savedColors, type Ink } from '../lib/colors'
 import { defaultChart, pickedSheets, type Sheet } from '../lib/sheets'
 
 // 뷰어에서 넘겨 보는 곡 하나
@@ -94,6 +96,8 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
   const [word, setWord] = useState('')
   // 지금 쓰는 쪽. 팀 필기는 리더만 고릅니다.
   const [team, setTeam] = useState(false)
+  // 내 필기와 팀 필기의 색을 따로 기억합니다.
+  const [colors, setColors] = useState(savedColors)
   const [focusId, setFocusId] = useState<string | null>(null)
   // 쪽마다의 높이(너비를 1로 둔 값). 글자가 쪽 밖으로 나가지 않게 할 때 씁니다.
   const bottoms = useRef(new Map<string, number>())
@@ -280,6 +284,19 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
   const editable = (chartId: string, at: number) => (notesOf?.(chartId, at) ?? []).filter((x) => Boolean(x.shared) === team)
   const chosen = chart && tool === 'text' ? editable(chart.id, leaf).find((x) => x.id === focusId) : undefined
 
+  // 글자는 펜 색을 씁니다.
+  const ink: Ink = tool === 'hi' ? 'hi' : 'pen'
+  const slot = `${team ? 'team' : 'mine'}-${ink}` as const
+  const color = colors[slot] ?? defaultColor(ink, team)
+
+  function pickColor(next: string) {
+    const picked = { ...colors, [slot]: next }
+    setColors(picked)
+    keepColors(picked)
+    // 글자를 골라 둔 상태면 그 글자의 색도 바꿉니다.
+    if (chosen && chosen.data.t === 'text' && next !== (chosen.data.c ?? defaultColor('pen', team))) replace(chosen, { ...chosen.data, c: next })
+  }
+
   const bottomOf = (chartId: string, at: number) => bottoms.current.get(`${chartId}:${at}`) ?? 1.5
 
   function add(note: Note) {
@@ -301,7 +318,7 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
       if (!chart || !notesOf) return
       const base: Stroke = { chartId: chart.id, page: leaf, last: at, erased: [], shape: null }
       if (tool === 'pen' || tool === 'hi') {
-        base.shape = { t: tool, w: tool === 'pen' ? PEN_WIDTH : HI_WIDTH, p: extend([], at) }
+        base.shape = { t: tool, w: tool === 'pen' ? PEN_WIDTH : HI_WIDTH, p: extend([], at), c: color }
       }
       if (tool === 'erase') base.erased = hit(editable(chart.id, leaf), at, at)
       if (tool === 'text' && !typing) {
@@ -365,7 +382,7 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
     const text = word.trim()
     if (typing && text) {
       const { x, y } = typing.at
-      const shape = fitted({ t: 'text', x, y, s: TEXT_SIZE, v: text }, bottomOf(typing.chartId, typing.page))
+      const shape = fitted({ t: 'text', x, y, s: TEXT_SIZE, v: text, c: color }, bottomOf(typing.chartId, typing.page))
       const note = newNote(typing.chartId, typing.page, shape, team)
       add(note)
       setFocusId(note.id)
@@ -408,7 +425,7 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
 
   return (
     <div className="viewer">
-      <div className={bars || tool ? 'fold' : 'fold shut'}>
+      <div className={tool ? 'fold writing' : bars ? 'fold' : 'fold shut'}>
         <div>
             <header className="viewer-top">
               <div className="viewer-head">
@@ -504,6 +521,9 @@ export default function Viewer({ userId, teamId, isLeader, setlistId, songId, st
                 </button>
               ))}
             </div>
+          )}
+          {tool !== 'erase' && (
+            <ColorRow ink={ink} color={chosen?.data.t === 'text' ? (chosen.data.c ?? defaultColor('pen', team)) : color} onPick={pickColor} />
           )}
           {chosen?.data.t === 'text' ? (
             <div className="draw-row" role="group" aria-label="고른 글자">
